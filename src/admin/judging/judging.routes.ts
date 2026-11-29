@@ -17,8 +17,13 @@ import getResultsStandings from "./controllers/get-results-standings";
 import getFinalizeStatus from "./controllers/get-finalize-status";
 import submitResults from "./controllers/submit-results";
 import submitResultsAndClose from "./controllers/submit-results-and-close";
+import { getCandidateScores, getPhaseScores } from "./controllers/admin-scores";
 
 const router = express.Router();
+
+const applicationParamSchema = Joi.object({
+  applicationId: Joi.string().uuid().required(),
+});
 
 const phaseParamSchema = Joi.object({
   phase: Joi.string()
@@ -118,6 +123,20 @@ router.post(
   validateParams(phaseParamSchema),
   validate(passedIdsSchema),
   submitResultsAndClose,
+);
+router.get(
+  "/scores/phase/:phase",
+  authenticateAdmin,
+  requireCapability("scores.view"),
+  validateParams(phaseParamSchema),
+  getPhaseScores,
+);
+router.get(
+  "/scores/candidate/:applicationId",
+  authenticateAdmin,
+  requireCapability("scores.view"),
+  validateParams(applicationParamSchema),
+  getCandidateScores,
 );
 
 export default router;

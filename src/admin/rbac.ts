@@ -70,6 +70,9 @@ export type Capability =
   // to never-opened — unlike reopenAny, which keeps the reopened stage's
   // own scores. Destructive and irreversible, so Super Admin only.
   | "stages.reset"
+  // Read-only view of judges' submitted scores (totals + per-judge/round
+  // breakdown) for Admin/Super Admin — they still can't enter or edit any.
+  | "scores.view"
   // Voting platform
   | "voting.pricing"
   | "voting.news"
@@ -158,6 +161,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
   "stages.open": [AdminRole.SuperAdmin, AdminRole.Admin],
   "stages.reopenAny": [AdminRole.SuperAdmin],
   "stages.reset": [AdminRole.SuperAdmin],
+  "scores.view": [AdminRole.SuperAdmin, AdminRole.Admin],
 
   "voting.pricing": [AdminRole.SuperAdmin, AdminRole.Admin],
   "voting.news": [AdminRole.SuperAdmin, AdminRole.Admin, AdminRole.Media],

@@ -9,6 +9,7 @@ import { AdminUser } from "../../users/AdminUser";
 import { User } from "../../../auth/User";
 import { Application } from "../../../applicants/application/Application";
 import { senatorialDistrictOf } from "../../../configurations/constants";
+import { currentPhaseSummaries } from "../../helpers/admin-scores.helpers";
 
 const getGroupService = errorUtilities.withServiceErrorHandling(async (groupId: string) => {
   const group = await Group.findByPk(groupId);
@@ -41,6 +42,9 @@ const getGroupService = errorUtilities.withServiceErrorHandling(async (groupId: 
     ? await User.findAll({ where: { id: { [Op.in]: applicantIds } } })
     : [];
   const userByApplicantId = new Map(users.map((u) => [u.get("id") as string, u]));
+  // Route is groups.manage-gated (Admin/Super Admin) — the same roster as
+  // scores.view, so it's safe to include each contestant's current score.
+  const scores = await currentPhaseSummaries(applications);
 
   const candidateData = applications
     .map((application) => {
@@ -49,7 +53,10 @@ const getGroupService = errorUtilities.withServiceErrorHandling(async (groupId: 
       const lga = application.get("localGovernment") as string | null;
       return {
         applicationId: application.get("id"),
+        applicantId: user.get("id"),
         name: `${user.get("firstName")} ${user.get("lastName")}`,
+        phase: application.get("phase"),
+        score: scores.get(application.get("id") as string) ?? null,
         photo: user.get("avatarUrl"),
         lga,
         senatorialDistrict: senatorialDistrictOf(lga),
