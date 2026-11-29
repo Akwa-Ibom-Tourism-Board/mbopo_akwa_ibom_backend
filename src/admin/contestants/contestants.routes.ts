@@ -20,6 +20,7 @@ import saveDocument from "./controllers/save-document";
 import retryVinVerification from "./controllers/retry-vin-verification";
 import setVinReason from "./controllers/set-vin-reason";
 import exportUnverifiedVin from "./controllers/export-unverified-vin";
+import exportVerifiedVin from "./controllers/export-verified-vin";
 import { MAX_LIMIT } from "../helpers/pagination.helpers";
 
 const router = express.Router();
@@ -98,6 +99,12 @@ router.get(
   authenticateAdmin,
   requireCapability("candidates.editDetails"),
   exportUnverifiedVin,
+);
+router.get(
+  "/export-verified-vin",
+  authenticateAdmin,
+  requireCapability("candidates.editDetails"),
+  exportVerifiedVin,
 );
 router.get(
   "/",
