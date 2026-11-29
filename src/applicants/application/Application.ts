@@ -8,11 +8,12 @@ export enum ApplicationStatus {
 }
 
 // Mirrors mbopo_akwa_ibom_admin_frontend's src/lib/phases.ts CandidateStage
-// exactly. Set null -> "lga_selection" the moment submit.service.ts flips
-// `status` to Submitted (see submitJudgingDefaults in application.helpers.ts).
+// exactly. Set null -> "auditions" the moment submit.service.ts flips
+// `status` to Submitted. Only two stages now — Local Government and
+// Senatorial Selection were merged into one "Auditions" stage (see
+// migrations/V21__auditions_stage.sql).
 export enum CandidateStage {
-  LgaSelection = "lga_selection",
-  SenatorialSelection = "senatorial_selection",
+  Auditions = "auditions",
   GrandFinale = "grand_finale",
 }
 

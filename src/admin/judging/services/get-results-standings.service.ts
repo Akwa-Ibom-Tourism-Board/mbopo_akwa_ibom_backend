@@ -5,8 +5,8 @@ import { buildEnrichedStandings } from "../../helpers/leaderboard.helpers";
 import { AdminRole } from "../../users/AdminUser";
 import type { PhaseId } from "../phases.config";
 
-// The ranked standings the Head Judge — or the Super Admin, who may also
-// submit results — chooses from. Gated at the route via "results.submit".
+// The ranked standings a Judge — or the Super Admin, who may also submit
+// results — chooses from. Gated at the route via "results.submit".
 // This is the only place the Super Admin sees scores at all (ranks/totals,
 // inside the submit-results flow); they can't enter or change any.
 const getResultsStandingsService = errorUtilities.withServiceErrorHandling(

@@ -7,11 +7,11 @@ import { recordActivity } from "../../helpers/activity.helpers";
 import { phaseTitle, type PhaseId } from "../../judging/phases.config";
 
 /**
- * Closes a stage — gated at the route via "stages.close" (Head Judge,
- * Admin, Super Admin). Requires results to already be submitted (everyone
- * reaches that the same way: the Head Judge submits them directly, or a
- * Super Admin via submit-results-and-close, which submits first). Closing
- * changes no candidate — it just ends the stage so the next can open.
+ * Closes a stage — gated at the route via "stages.close" (Admin, Super
+ * Admin only). Requires results to already be submitted (a Judge submits
+ * them directly, or a Super Admin via submit-results-and-close, which
+ * submits first). Closing changes no candidate — it just ends the stage
+ * so the next can open.
  */
 const closePhaseService = errorUtilities.withServiceErrorHandling(
   async (actorId: string, phaseId: PhaseId) => {

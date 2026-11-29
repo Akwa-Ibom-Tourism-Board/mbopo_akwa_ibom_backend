@@ -5,7 +5,7 @@ import { buildFinalizeStatus } from "../../helpers/leaderboard.helpers";
 import type { PhaseId } from "../phases.config";
 
 // How far each judge is through the stage's candidates — what stands
-// between the Head Judge and finalizing. Judges-only (reveals scoring
+// between a Judge and submitting results. Judges-only (reveals scoring
 // progress, not scores).
 const getFinalizeStatusService = errorUtilities.withServiceErrorHandling(
   async (phase: PhaseId) => {

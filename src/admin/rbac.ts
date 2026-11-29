@@ -23,8 +23,8 @@ export type Capability =
   // page reachable from the Candidates/Applicants/Contestants tabs alike.
   // Route-level gate only: who's even allowed to call the endpoint.
   // Field-level redaction inside it still runs through the candidates.*
-  // capabilities below, and a Judge/Head Judge/Media viewer is additionally
-  // refused any record that isn't a submitted Contestant — see
+  // capabilities below, and a Judge/Media viewer is additionally refused
+  // any record that isn't a submitted Contestant — see
   // participants/services/get-one.service.ts.
   | "participants.view"
   // Start a direct email conversation with a participant from their unified
@@ -47,8 +47,11 @@ export type Capability =
   // than folded into editDetails, and granted to the same roles who can
   // already see the outcome (candidates.viewDetails).
   | "candidates.retryVinVerification"
-  // Judging — the two judge roles only. Deliberately granted to no other
-  // role, including Super Admin: nobody outside the panel sees live scores.
+  // Judging — Judges only. Deliberately granted to no other role,
+  // including Super Admin: nobody outside the panel sees live scores.
+  // "results.submit" (deciding who goes through) is also a Judge power —
+  // there's no Head Judge any more; opening/closing the stage itself is
+  // Admin/Super Admin only (see stages.open/stages.close below).
   | "judging.access"
   | "judging.score"
   | "judging.decide"
@@ -92,7 +95,6 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
     AdminRole.CustomerService,
     AdminRole.Media,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
   ],
   "participants.message": [
     AdminRole.SuperAdmin,
@@ -105,7 +107,6 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
     AdminRole.Admin,
     AdminRole.Media,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
   ],
   "candidates.editPublicProfile": [
     AdminRole.SuperAdmin,
@@ -121,31 +122,24 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
     AdminRole.SuperAdmin,
     AdminRole.Admin,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
     AdminRole.CustomerService,
   ],
-  "stages.view": [
-    AdminRole.SuperAdmin,
-    AdminRole.Admin,
-    AdminRole.Judge,
-    AdminRole.HeadJudge,
-  ],
+  "stages.view": [AdminRole.SuperAdmin, AdminRole.Admin, AdminRole.Judge],
   "candidates.editDetails": [AdminRole.SuperAdmin, AdminRole.Admin],
   "candidates.viewActivity": [AdminRole.SuperAdmin, AdminRole.Admin],
   "candidates.retryVinVerification": [
     AdminRole.SuperAdmin,
     AdminRole.Admin,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
   ],
 
-  "judging.access": [AdminRole.Judge, AdminRole.HeadJudge],
-  "judging.score": [AdminRole.Judge, AdminRole.HeadJudge],
-  "judging.decide": [AdminRole.Judge, AdminRole.HeadJudge],
-  "judging.leaderboard": [AdminRole.Judge, AdminRole.HeadJudge],
-  "results.submit": [AdminRole.HeadJudge, AdminRole.SuperAdmin],
+  "judging.access": [AdminRole.Judge],
+  "judging.score": [AdminRole.Judge],
+  "judging.decide": [AdminRole.Judge],
+  "judging.leaderboard": [AdminRole.Judge],
+  "results.submit": [AdminRole.Judge, AdminRole.SuperAdmin],
   "results.submitAnytime": [AdminRole.SuperAdmin],
-  "stages.close": [AdminRole.HeadJudge, AdminRole.Admin, AdminRole.SuperAdmin],
+  "stages.close": [AdminRole.Admin, AdminRole.SuperAdmin],
 
   "stages.open": [AdminRole.SuperAdmin, AdminRole.Admin],
   "stages.reopenAny": [AdminRole.SuperAdmin],
@@ -183,23 +177,23 @@ export const ASSIGNABLE_ROLES: Record<AdminRole, readonly AdminRole[]> = {
     AdminRole.Admin,
     AdminRole.Media,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
     AdminRole.CustomerService,
   ],
   [AdminRole.Admin]: [
     AdminRole.Media,
     AdminRole.Judge,
-    AdminRole.HeadJudge,
     AdminRole.CustomerService,
   ],
   [AdminRole.Media]: [],
   [AdminRole.Judge]: [],
-  [AdminRole.HeadJudge]: [],
   [AdminRole.CustomerService]: [],
 };
 
+// Kept as a named predicate (rather than inlined at call sites) since it
+// used to cover two roles (Judge, Head Judge) and several call sites still
+// read naturally as "is this a judging-panel role" — now just Judge.
 export const isJudgeRole = (role: AdminRole | null | undefined) =>
-  role === AdminRole.Judge || role === AdminRole.HeadJudge;
+  role === AdminRole.Judge;
 
 export function can(
   role: AdminRole | null | undefined,

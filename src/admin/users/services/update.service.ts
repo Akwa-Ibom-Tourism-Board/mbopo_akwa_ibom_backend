@@ -6,7 +6,6 @@ import { serializeAdminUser } from "../../helpers/admin-auth.helpers";
 import {
   type AdminUserUpdate,
   assertAssignable,
-  assertSingleActiveHeadJudge,
   assertTargetVisible,
   mapUniqueConstraintError,
 } from "../../helpers/admin-users.helpers";
@@ -22,7 +21,6 @@ const updateAdminUserService = errorUtilities.withServiceErrorHandling(
 
     if (patch.role) {
       assertAssignable(actorRole, patch.role);
-      await assertSingleActiveHeadJudge(patch.role, true, targetId);
     }
 
     try {

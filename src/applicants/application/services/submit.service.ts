@@ -107,8 +107,8 @@ const finalizeSubmission = (
         submittedAt: new Date(),
         // Enters judging at the first stage/phase, as a live candidate.
         // See CandidateStage/CandidateJudgingStatus in Application.ts.
-        stage: CandidateStage.LgaSelection,
-        phase: "lga",
+        stage: CandidateStage.Auditions,
+        phase: "auditions",
         candidateStatus: CandidateJudgingStatus.Active,
       },
       { where: { applicantId, status: ApplicationStatus.Draft }, transaction },

@@ -8,6 +8,11 @@ import type { PhaseId } from "./phases.config";
 // spelling/grammar slips in the source were corrected (noted inline there).
 // Where the document gives no criteria for a round, the nearest stated set
 // is used and `criteriaNote` says so — confirm these with the organisers.
+//
+// Local Government and Senatorial Selections were originally two separate
+// stages here; they're now one "Auditions" stage (all four rounds below
+// scored together, one stage total decides the cut) with no automatic
+// per-LGA/per-district quota — judges decide manually who goes through.
 
 export const SCORE_MIN = 1;
 export const SCORE_MAX = 10;
@@ -39,10 +44,10 @@ export interface StageConfig {
 const CORE = ["Confidence", "Speech", "Personality", "Composure", "Clarity"];
 const KNOWLEDGE = ["Knowledge", "Reasoning", "Composure", "Communication"];
 
-const stage1: Round[] = [
+const auditionRounds: Round[] = [
   {
     id: "s1-intro",
-    stage: CandidateStage.LgaSelection,
+    stage: CandidateStage.Auditions,
     code: "A",
     name: "Introduction",
     durationSeconds: 30,
@@ -52,7 +57,7 @@ const stage1: Round[] = [
   },
   {
     id: "s1-written",
-    stage: CandidateStage.LgaSelection,
+    stage: CandidateStage.Auditions,
     code: "W",
     name: "Written examination",
     guidance: "Tests intelligence and IQ. Enter the marked result on the 1–10 scale.",
@@ -60,12 +65,9 @@ const stage1: Round[] = [
     criteriaNote:
       "The document lists the written exam but gives no breakdown — modelled as a single 1–10 score. Confirm how exam marks map onto the scale.",
   },
-];
-
-const stage2: Round[] = [
   {
     id: "s2-walk",
-    stage: CandidateStage.SenatorialSelection,
+    stage: CandidateStage.Auditions,
     code: "B",
     name: "Walk & Presentation",
     durationSeconds: 60,
@@ -74,7 +76,7 @@ const stage2: Round[] = [
   },
   {
     id: "s2-quick",
-    stage: CandidateStage.SenatorialSelection,
+    stage: CandidateStage.Auditions,
     code: "C",
     name: "Quick Question",
     durationSeconds: 60,
@@ -100,7 +102,7 @@ const stage2: Round[] = [
   },
 ];
 
-const stage3: Round[] = [
+const grandFinaleRounds: Round[] = [
   {
     id: "s3-r1",
     stage: CandidateStage.GrandFinale,
@@ -239,31 +241,22 @@ const stage3: Round[] = [
 
 export const STAGES: StageConfig[] = [
   {
-    id: CandidateStage.LgaSelection,
+    id: CandidateStage.Auditions,
     order: 1,
-    name: "Local Government Selections",
+    name: "Auditions",
     summary:
-      "Preliminary audition — a short, high-volume elimination round of about 3–5 minutes per contestant. Three candidates are selected per LGA.",
-    advanceTarget: { count: 93, label: "3 per LGA × 31 LGAs" },
-    rounds: stage1,
-  },
-  {
-    id: CandidateStage.SenatorialSelection,
-    order: 2,
-    name: "Senatorial District Selections",
-    summary:
-      "Auditions by senatorial district: Walk & Presentation, then a Quick Question. One candidate per LGA advances.",
-    advanceTarget: { count: 31, label: "1 per LGA" },
-    rounds: stage2,
+      "A single audition stage — introduction, a short written exam, a walk & presentation, and a quick question — scored together. Judges decide manually who goes through; there's no automatic per-LGA/per-district quota.",
+    advanceTarget: { count: 31, label: "Judges' choice" },
+    rounds: auditionRounds,
   },
   {
     id: CandidateStage.GrandFinale,
-    order: 3,
+    order: 2,
     name: "Grand Finale",
     summary:
       "Five elimination rounds. Questions get progressively harder, and the judges cut the field at the end of each round until one winner remains.",
     advanceTarget: { count: 1, label: "1 winner" },
-    rounds: stage3,
+    rounds: grandFinaleRounds,
   },
 ];
 
@@ -271,27 +264,17 @@ export const getStageConfig = (id: CandidateStage): StageConfig => STAGES.find((
 
 export const ALL_ROUNDS = STAGES.flatMap((s) => s.rounds);
 
-// The rounds judged in each stage of elimination. Local Government and
-// Senatorial score every round together (the stage total decides the cut);
-// each Grand Finale round is a stage of its own.
+// The rounds judged in each stage of elimination. Auditions scores every
+// round together (the stage total decides the cut); each Grand Finale
+// round is a stage of its own.
 export function roundsOf(phase: PhaseId): Round[] {
-  if (phase === "lga") return STAGES[0]!.rounds;
-  if (phase === "senatorial") return STAGES[1]!.rounds;
+  if (phase === "auditions") return STAGES[0]!.rounds;
   const id = `s3-${phase.slice(3)}`; // "gf-r2" -> "s3-r2"
-  return STAGES[2]!.rounds.filter((r) => r.id === id);
+  return STAGES[1]!.rounds.filter((r) => r.id === id);
 }
 
 export function phaseOfRound(roundId: string): PhaseId | undefined {
-  if (roundId.startsWith("s1-")) return "lga";
-  if (roundId.startsWith("s2-")) return "senatorial";
+  if (roundId.startsWith("s1-") || roundId.startsWith("s2-")) return "auditions";
   const m = /^s3-(r\d)$/.exec(roundId);
   return m ? (`gf-${m[1]}` as PhaseId) : undefined;
 }
-
-// Maximum selections per LGA when a stage is finalized (the document's "3
-// per LGA" and the Senatorial "1 per LGA"). The Grand Finale has no
-// per-LGA quota.
-export const PHASE_QUOTA: Partial<Record<PhaseId, number>> = {
-  lga: 3,
-  senatorial: 1,
-};

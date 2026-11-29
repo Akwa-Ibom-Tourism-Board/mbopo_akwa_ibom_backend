@@ -2,14 +2,14 @@ import { User } from "../../auth/User";
 import { Application, CandidateStage, CandidateJudgingStatus } from "../../applicants/application/Application";
 import { senatorialDistrictOf } from "../../configurations/constants";
 
-// Who the public gets to see at all — "gone past LGA Selection" (Q2's
+// Who the public gets to see at all — "gone past Auditions" (Q2's
 // answer), and still actually in the running: an eliminated/disqualified
-// candidate did pass LGA Selection at some point, but showing them on a
+// candidate did pass Auditions at some point, but showing them on a
 // "who's competing" / "who can I vote for" page would be stale and
 // confusing, so they drop off here rather than linger with a status badge.
 export function isPubliclyVisible(application: Application): boolean {
   const stage = application.get("stage") as CandidateStage | null;
-  if (stage === CandidateStage.LgaSelection || !stage) return false;
+  if (stage === CandidateStage.Auditions || !stage) return false;
   const status = application.get("candidateStatus") as CandidateJudgingStatus | null;
   return status !== CandidateJudgingStatus.Eliminated && status !== CandidateJudgingStatus.Disqualified;
 }

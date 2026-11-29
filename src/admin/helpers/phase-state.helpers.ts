@@ -8,7 +8,6 @@ import { phaseTitle, type PhaseId } from "../judging/phases.config";
 export interface CountedJudge {
   id: string;
   name: string;
-  head: boolean;
   active: boolean;
 }
 
@@ -24,8 +23,8 @@ export async function getOrCreatePhaseState(phaseId: PhaseId): Promise<PhaseStat
 /**
  * WHOSE SCORES COUNT in a stage (ported from the frontend's countedJudges
  * in judging/api/index.ts):
- *  - a stage that isn't closed counts every judge/head-judge whose account
- *    is ACTIVE right now — deactivating one removes their scores from it,
+ *  - a stage that isn't closed counts every judge whose account is ACTIVE
+ *    right now — deactivating one removes their scores from it,
  *    reactivating brings them back (scores are kept, just not counted);
  *  - a closed stage counts exactly the judges it was closed with, frozen in
  *    PhaseState.countedJudgeIds — deactivating someone afterwards changes
@@ -33,7 +32,7 @@ export async function getOrCreatePhaseState(phaseId: PhaseId): Promise<PhaseStat
  */
 export async function countedJudges(phaseId: PhaseId): Promise<CountedJudge[]> {
   const roster = await AdminUser.findAll({
-    where: { role: [AdminRole.Judge, AdminRole.HeadJudge] },
+    where: { role: AdminRole.Judge },
   });
   const byId = new Map(roster.map((r) => [r.get("id") as string, r]));
   const state = await getOrCreatePhaseState(phaseId);
@@ -45,7 +44,6 @@ export async function countedJudges(phaseId: PhaseId): Promise<CountedJudge[]> {
       return {
         id,
         name: r ? `${r.get("firstName")} ${r.get("lastName")}` : id,
-        head: r ? (r.get("role") as AdminRole) === AdminRole.HeadJudge : false,
         active: r ? Boolean(r.get("active")) : false,
       };
     });
@@ -56,7 +54,6 @@ export async function countedJudges(phaseId: PhaseId): Promise<CountedJudge[]> {
     .map((r) => ({
       id: r.get("id") as string,
       name: `${r.get("firstName")} ${r.get("lastName")}`,
-      head: (r.get("role") as AdminRole) === AdminRole.HeadJudge,
       active: true,
     }));
 }

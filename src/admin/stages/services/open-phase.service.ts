@@ -9,8 +9,8 @@ import { recordActivity } from "../../helpers/activity.helpers";
 import { prevPhaseId, phaseTitle, stageOfPhase, type PhaseId } from "../../judging/phases.config";
 
 /**
- * Opens a stage. Candidates the Head Judge finalized through the previous
- * stage move into this one — gated at the route via "stages.open"
+ * Opens a stage. Candidates a Judge finalized through the previous stage
+ * move into this one — gated at the route via "stages.open"
  * (Admin/Super Admin).
  */
 const openPhaseService = errorUtilities.withServiceErrorHandling(

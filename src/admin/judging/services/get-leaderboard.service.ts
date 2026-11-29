@@ -6,8 +6,8 @@ import { AdminRole } from "../../users/AdminUser";
 import type { PhaseId } from "../phases.config";
 
 // Judges-only data — gated at the route via "judging.leaderboard", granted
-// to no role but Judge/Head Judge, including Super Admin: nobody outside
-// the panel sees live scores.
+// to no role but Judge, including Super Admin: nobody outside the panel
+// sees live scores.
 const getLeaderboardService = errorUtilities.withServiceErrorHandling(
   async (viewerRole: AdminRole, phase: PhaseId) => {
     const entries = await buildEnrichedStandings(phase, viewerRole);

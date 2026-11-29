@@ -3,7 +3,7 @@ import responseUtilities from "../../../configurations/response";
 import { StatusCodes } from "../../../configurations/statusCodes";
 import { AdminUser, AdminRole } from "../AdminUser";
 import { serializeAdminUser } from "../../helpers/admin-auth.helpers";
-import { assertSingleActiveHeadJudge, assertTargetVisible } from "../../helpers/admin-users.helpers";
+import { assertTargetVisible } from "../../helpers/admin-users.helpers";
 import { recordActivity } from "../../helpers/activity.helpers";
 
 const setAdminUserActiveService = errorUtilities.withServiceErrorHandling(
@@ -21,7 +21,6 @@ const setAdminUserActiveService = errorUtilities.withServiceErrorHandling(
     }
     assertTargetVisible(admin, actorRole, "deactivated");
 
-    await assertSingleActiveHeadJudge(admin.get("role") as AdminRole, active, targetId);
     // Deactivating also revokes any live session immediately.
     await admin.update({ active, refreshToken: active ? admin.get("refreshToken") : null } as any);
 

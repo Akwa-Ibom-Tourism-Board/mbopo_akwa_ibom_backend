@@ -20,7 +20,7 @@ export interface LeaderboardEntry {
 }
 
 /**
- * Shared by the judges-only leaderboard and the Head Judge/Super Admin's
+ * Shared by the judges-only leaderboard and a Judge/Super Admin's
  * results-standings view — same numbers, different capability gate at the
  * route level (judging.leaderboard vs. results.submit). Ported from the
  * frontend's buildStandings in judging/api/index.ts.
@@ -80,7 +80,7 @@ export async function buildStandings(phaseId: PhaseId): Promise<LeaderboardEntry
 /**
  * buildStandings() plus each entry's candidate display info (redacted per
  * viewer role, same as the Contestants endpoints) — shared by the
- * judges-only leaderboard and the Head Judge/Super Admin results-standings
+ * judges-only leaderboard and a Judge/Super Admin results-standings
  * view, which differ only in which capability gates the route.
  */
 export async function buildEnrichedStandings(phaseId: PhaseId, viewerRole: AdminRole) {
@@ -115,7 +115,7 @@ export interface FinalizeStatus {
   phaseId: PhaseId;
   stageStatus: PhaseStatus;
   fieldCount: number;
-  judges: { id: string; name: string; head: boolean; outstanding: number }[];
+  judges: { id: string; name: string; outstanding: number }[];
   ready: boolean;
 }
 
@@ -139,7 +139,6 @@ export async function buildFinalizeStatus(phaseId: PhaseId): Promise<FinalizeSta
   const judges = judgeList.map((judge) => ({
     id: judge.id,
     name: judge.name,
-    head: judge.head,
     outstanding: field.filter((application) =>
       rounds.some(
         (round) =>

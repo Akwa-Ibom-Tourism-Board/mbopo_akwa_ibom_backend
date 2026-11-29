@@ -18,7 +18,10 @@ const listCandidatesService = errorUtilities.withServiceErrorHandling(
   async (query: PublicCandidateListQuery) => {
     const where: any = {
       status: ApplicationStatus.Submitted,
-      stage: { [Op.in]: [CandidateStage.SenatorialSelection, CandidateStage.GrandFinale] },
+      // Visible once they've passed Auditions — with only two stages now,
+      // that just means they're in the Grand Finale. See
+      // public-candidate.helpers.ts's isPubliclyVisible for the same rule.
+      stage: CandidateStage.GrandFinale,
     };
     if (query.lga?.trim() && (AKWA_IBOM_LGAS as readonly string[]).includes(query.lga.trim())) {
       where.localGovernment = query.lga.trim();

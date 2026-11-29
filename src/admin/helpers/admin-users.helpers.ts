@@ -39,24 +39,6 @@ export const assertAssignable = (actorRole: AdminRole, targetRole: AdminRole) =>
   }
 };
 
-export const assertSingleActiveHeadJudge = async (
-  role: AdminRole,
-  active: boolean,
-  excludeId?: string,
-) => {
-  if (role !== AdminRole.HeadJudge || !active) return;
-
-  const existing = await AdminUser.findOne({
-    where: { role: AdminRole.HeadJudge, active: true },
-  });
-  if (existing && existing.get("id") !== excludeId) {
-    throw errorUtilities.createError(
-      "There is already an active Head Judge — deactivate them first",
-      StatusCodes.CONFLICT,
-    );
-  }
-};
-
 /**
  * Super Admin accounts are invisible to and untouchable by everyone else —
  * not just protected, but undetectable: an Admin probing a Super Admin's

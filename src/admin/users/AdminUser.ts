@@ -11,7 +11,6 @@ export enum AdminRole {
   Admin = "admin",
   Media = "media",
   Judge = "judge",
-  HeadJudge = "head_judge",
   CustomerService = "customer_service",
 }
 

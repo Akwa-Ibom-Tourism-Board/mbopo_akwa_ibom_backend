@@ -10,7 +10,7 @@ import { AdminRole } from "../users/AdminUser";
  * tiers, gated by the existing candidates.* capabilities (see rbac.ts):
  *  - candidates.view only (Media): name/photo/location/stage — nothing
  *    about the application itself.
- *  - + candidates.viewDetails (Judge/Head Judge/Admin/Super Admin/Customer
+ *  - + candidates.viewDetails (Judge/Admin/Super Admin/Customer
  *    Service): the full application — contact info, background, media,
  *    story, the VIN as entered (draftVin) and its verification outcome.
  *  - + candidates.viewIdentity (Admin/Super Admin only): raw NIN, and the
@@ -68,8 +68,8 @@ export function serializeCandidateForViewer(
     // Judging state — gated behind viewDetails (not the base tier) so
     // Media never sees it, matching the admin frontend's own original
     // dummy design (Media gets name/bio/photos/videos and nothing about
-    // where a candidate stands in the competition). Judge/Head Judge/
-    // Admin/Super Admin all hold viewDetails, so the judging UI (which
+    // where a candidate stands in the competition). Judge/Admin/Super
+    // Admin all hold viewDetails, so the judging UI (which
     // filters candidates by exactly these fields — see inField()/
     // participantsOf() on both sides) always has them.
     stage: json.stage ?? null,
@@ -110,7 +110,7 @@ export function serializeCandidateForViewer(
     // it's checked afterwards, in the background (see
     // vin-verification-queue.ts), and never blocks submission. The
     // *outcome* (verified / failed + why) and the VIN *as entered* are both
-    // a judging signal — Admin/Judge/Head Judge all need to see "no VIN",
+    // a judging signal — Admin/Judge all need to see "no VIN",
     // "has a VIN but it's unverified", or "verified" at a glance, so both
     // live in the viewDetails tier. Only the separately-confirmed, *owned*
     // `User.vin` (set once verification actually succeeds) stays

@@ -13,7 +13,6 @@ import { PhaseState } from "../../stages/PhaseState";
 import { recordActivity } from "../../helpers/activity.helpers";
 import { can, type Capability } from "../../rbac";
 import { AdminRole } from "../../users/AdminUser";
-import { PHASE_QUOTA } from "../stages.config";
 import { getPhaseDef, nextPhaseId, type PhaseId } from "../phases.config";
 
 export interface SubmitResultsResult {
@@ -22,11 +21,10 @@ export interface SubmitResultsResult {
 }
 
 // Short phrase for the advancement email's "you have advanced to ___" line.
-// "senatorial" and "gf-r1" get the stage-level phrasing (that's the
-// meaningful news — a new stage opened for them); the other Grand Finale
-// rounds get their own round label.
+// "gf-r1" gets the stage-level phrasing (that's the meaningful news — the
+// Grand Finale opened for them); the other Grand Finale rounds get their
+// own round label.
 const describeDestination = (phase: PhaseId): string => {
-  if (phase === "senatorial") return "Senatorial District Selection";
   if (phase === "gf-r1") return "the Grand Finale";
   return `Grand Finale ${getPhaseDef(phase).label}`;
 };
@@ -67,12 +65,13 @@ const notifyAdvancement = async (
 };
 
 /**
- * Choose who goes through. The Head Judge can do it once every judge has
+ * Choose who goes through. Any Judge can do it once every judge has
  * finished scoring (results.submit); the Super Admin can do it at any time
  * (results.submitAnytime), no prerequisites. Everyone else still competing
  * is eliminated; the Grand Finale's last round leaves one winner.
  * Submitting locks every judge's scores for this phase but leaves the
- * stage open until it is closed — see close-phase.service.ts.
+ * stage open until it is closed — only Admin/Super Admin can do that, see
+ * close-phase.service.ts.
  */
 const submitResultsService = errorUtilities.withServiceErrorHandling(
   async (
@@ -112,22 +111,6 @@ const submitResultsService = errorUtilities.withServiceErrorHandling(
         "Only candidates competing in this stage can go through",
         StatusCodes.BAD_REQUEST,
       );
-    }
-
-    const quota = PHASE_QUOTA[phase];
-    if (quota) {
-      const lgas = new Set(field.map((c) => c.get("localGovernment") as string));
-      for (const lga of lgas) {
-        const n = field.filter(
-          (c) => passed.has(c.get("id") as string) && c.get("localGovernment") === lga,
-        ).length;
-        if (n > quota) {
-          throw errorUtilities.createError(
-            `${lga} can send at most ${quota} through (${n} chosen)`,
-            StatusCodes.BAD_REQUEST,
-          );
-        }
-      }
     }
 
     const finalRound = phase === "gf-r5";

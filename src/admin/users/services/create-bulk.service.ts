@@ -9,7 +9,6 @@ import {
   type NewAdminUserInput,
   generateTemporaryPassword,
   assertAssignable,
-  assertSingleActiveHeadJudge,
 } from "../../helpers/admin-users.helpers";
 import { recordActivity } from "../../helpers/activity.helpers";
 import { sendAdminWelcomeEmail } from "../../helpers/auth-email.helpers";
@@ -30,7 +29,6 @@ const createAdminUsersBulkService = errorUtilities.withServiceErrorHandling(
     for (const input of inputs) {
       try {
         assertAssignable(actorRole, input.role);
-        await assertSingleActiveHeadJudge(input.role, true);
 
         const temporaryPassword = generateTemporaryPassword();
         const admin = await AdminUser.create({
