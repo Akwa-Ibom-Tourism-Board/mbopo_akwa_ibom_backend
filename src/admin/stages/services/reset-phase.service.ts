@@ -46,9 +46,13 @@ const resetPhaseService = errorUtilities.withServiceErrorHandling(
     const roundIds = toReset.flatMap((id) => roundsOf(id).map((r) => r.id));
     await JudgeScore.destroy({ where: { roundId: { [Op.in]: roundIds } } });
 
-    // Everyone at or beyond this stage goes all the way back to where they
-    // stood right before it ever opened — through the previous stage and
-    // waiting, or (for auditions, which has none) out of judging entirely.
+    // Everyone at or beyond this stage goes back to where they stood right
+    // before it ever opened: through the previous stage and waiting to be
+    // pulled in again when it reopens. Auditions has no previous stage —
+    // candidates land there once, at submission (see
+    // applicants/application/services/submit.service.ts), and nothing else
+    // ever re-populates it — so resetting it must put them back at
+    // "freshly submitted", not take the phase away from them entirely.
     const prev = prevPhaseId(phaseId);
     const pool = await getJudgingPool();
     const affected = pool.filter((application) => {
@@ -56,9 +60,9 @@ const resetPhaseService = errorUtilities.withServiceErrorHandling(
       return Boolean(phase) && phaseIndex(phase as PhaseId) >= idx;
     });
     await applyJudgingDecision(affected.map((c) => c.get("id") as string), {
-      phase: prev ?? null,
-      stage: prev ? stageOfPhase(prev) : null,
-      candidateStatus: prev ? CandidateJudgingStatus.Advanced : null,
+      phase: prev ?? phaseId,
+      stage: stageOfPhase(prev ?? phaseId),
+      candidateStatus: prev ? CandidateJudgingStatus.Advanced : CandidateJudgingStatus.Active,
       eliminatedAtPhase: null,
       disqualifiedAtPhase: null,
       disqualificationReason: null,
