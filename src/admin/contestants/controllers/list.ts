@@ -7,6 +7,7 @@ const list = errorUtilities.withControllerErrorHandling(
   async (request: Request, response: Response) => {
     const result = await listContestantsService(
       request.adminUser!.role,
+      request.adminUser!.id,
       request.validatedQuery ?? {},
     );
     return responseUtilities.responseHandler(

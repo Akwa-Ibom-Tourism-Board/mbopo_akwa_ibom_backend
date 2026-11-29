@@ -6,6 +6,7 @@ import { User } from "../../../auth/User";
 import { Application, ApplicationStatus } from "../../../applicants/application/Application";
 import { AdminRole } from "../../users/AdminUser";
 import { serializeCandidateForViewer } from "../../helpers/candidate.helpers";
+import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
 import { parsePageParams, buildPageMeta } from "../../helpers/pagination.helpers";
 import { SENATORIAL_DISTRICTS } from "../../../configurations/constants";
 
@@ -20,10 +21,17 @@ export interface ContestantListQuery {
 }
 
 const listContestantsService = errorUtilities.withServiceErrorHandling(
-  async (viewerRole: AdminRole, query: ContestantListQuery) => {
+  async (viewerRole: AdminRole, viewerId: string, query: ContestantListQuery) => {
     const { page, limit, offset } = parsePageParams(query);
 
     const where: any = { status: ApplicationStatus.Submitted };
+
+    // A Judge only ever sees the contestants in their own group(s) — none
+    // at all if they have no group yet. Every other role is unaffected.
+    if (viewerRole === AdminRole.Judge) {
+      where.id = { [Op.in]: await applicationIdsForJudge(viewerId) };
+    }
+
     // Mutually exclusive in the UI (one dropdown or the other) — LGA wins if
     // somehow both are sent, being the more specific of the two.
     if (query.lga?.trim()) {

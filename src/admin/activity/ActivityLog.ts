@@ -12,7 +12,8 @@ export type ActivityCategory =
   | "candidates"
   | "complaints"
   | "access"
-  | "settings";
+  | "settings"
+  | "groups";
 
 export interface ActivityLogAttributes {
   id: string;

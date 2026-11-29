@@ -8,6 +8,7 @@ const getStageCandidates = errorUtilities.withControllerErrorHandling(
   async (request: Request, response: Response) => {
     const result = await getStageCandidatesService(
       request.adminUser!.role,
+      request.adminUser!.id,
       request.params.phase as PhaseId,
     );
     return responseUtilities.responseHandler(

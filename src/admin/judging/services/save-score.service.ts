@@ -5,6 +5,7 @@ import { Application } from "../../../applicants/application/Application";
 import { JudgeScore, JudgeScoreStatus } from "../JudgeScore";
 import { requireOpenPhase } from "../../helpers/phase-state.helpers";
 import { inField } from "../../helpers/candidate-judging.helpers";
+import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
 import { phaseOfRound } from "../stages.config";
 
 export interface SaveScoreInput {
@@ -34,6 +35,17 @@ const saveScoreService = errorUtilities.withServiceErrorHandling(
       throw errorUtilities.createError(
         "This candidate isn't competing in that stage",
         StatusCodes.BAD_REQUEST,
+      );
+    }
+
+    // Groups restrict who a judge may score, not just who's competing — a
+    // judge with no group at all is allowed on nobody; see
+    // judge-groups.helpers.ts.
+    const allowed = await applicationIdsForJudge(judgeId);
+    if (!allowed.includes(input.applicationId)) {
+      throw errorUtilities.createError(
+        "This candidate isn't in any of your groups",
+        StatusCodes.FORBIDDEN,
       );
     }
 

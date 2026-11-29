@@ -5,10 +5,13 @@ import { StatusCodes } from "../../../configurations/statusCodes";
 import { Application, CandidateJudgingStatus } from "../../../applicants/application/Application";
 import { requireOpenPhase } from "../../helpers/phase-state.helpers";
 import { applyJudgingDecision } from "../../helpers/candidate-judging.helpers";
+import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
 import { recordActivity } from "../../helpers/activity.helpers";
 import type { PhaseId } from "../phases.config";
 
 // Rule-breakers only — a normal cut happens via submit-results, not here.
+// Gated at the route to "judging.decide" (Judge-only) — the caller is
+// always a judge, so the group check below always applies.
 const disqualifyService = errorUtilities.withServiceErrorHandling(
   async (actorId: string, applicationIds: string[], reason: string) => {
     const trimmedReason = reason.trim();
@@ -22,6 +25,14 @@ const disqualifyService = errorUtilities.withServiceErrorHandling(
     const targets = await Application.findAll({ where: { id: { [Op.in]: applicationIds } } });
     if (targets.length !== applicationIds.length) {
       throw errorUtilities.createError("Candidate not found", StatusCodes.NOT_FOUND);
+    }
+
+    const allowed = await applicationIdsForJudge(actorId);
+    if (!applicationIds.every((id) => allowed.includes(id))) {
+      throw errorUtilities.createError(
+        "You can only disqualify candidates in your own group",
+        StatusCodes.FORBIDDEN,
+      );
     }
 
     const phases = new Set(targets.map((t) => t.get("phase") as PhaseId));

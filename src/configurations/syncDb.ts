@@ -13,6 +13,9 @@ import "../admin/voting-content/VoteTier";
 import "../admin/voting-content/NewsPost";
 import "../admin/voting-content/Sponsor";
 import "../registration/RegistrationSetting";
+import "../admin/groups/Group";
+import "../admin/groups/GroupJudge";
+import "../admin/groups/GroupCandidate";
 
 export async function syncDatabases() {
   console.log("📥 Registering models...");

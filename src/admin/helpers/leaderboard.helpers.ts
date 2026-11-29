@@ -5,6 +5,7 @@ import { JudgeScore, JudgeScoreStatus } from "../judging/JudgeScore";
 import { getOrCreatePhaseState, countedJudges } from "./phase-state.helpers";
 import { getJudgingPool, participantsOf } from "./candidate-judging.helpers";
 import { serializeCandidateForViewer } from "./candidate.helpers";
+import { applicationIdsForJudge } from "./judge-groups.helpers";
 import { roundsOf } from "../judging/stages.config";
 import { avg, roundScore, stageScoreForJudge } from "./judging-scoring.helpers";
 import { PhaseStatus } from "../stages/PhaseState";
@@ -136,21 +137,31 @@ export async function buildFinalizeStatus(phaseId: PhaseId): Promise<FinalizeSta
           where: { applicationId: { [Op.in]: applicationIds }, status: JudgeScoreStatus.Submitted },
         });
 
-  const judges = judgeList.map((judge) => ({
-    id: judge.id,
-    name: judge.name,
-    outstanding: field.filter((application) =>
-      rounds.some(
-        (round) =>
-          !scores.some(
-            (s) =>
-              s.get("judgeId") === judge.id &&
-              s.get("applicationId") === application.get("id") &&
-              s.get("roundId") === round.id,
+  // A judge is only "outstanding" on candidates they're actually
+  // responsible for (their own group(s)) — not the whole field. A judge
+  // with no group has nothing outstanding; they're never the reason a
+  // stage can't be marked ready.
+  const judges = await Promise.all(
+    judgeList.map(async (judge) => {
+      const allowed = new Set(await applicationIdsForJudge(judge.id));
+      const responsible = field.filter((application) => allowed.has(application.get("id") as string));
+      return {
+        id: judge.id,
+        name: judge.name,
+        outstanding: responsible.filter((application) =>
+          rounds.some(
+            (round) =>
+              !scores.some(
+                (s) =>
+                  s.get("judgeId") === judge.id &&
+                  s.get("applicationId") === application.get("id") &&
+                  s.get("roundId") === round.id,
+              ),
           ),
-      ),
-    ).length,
-  }));
+        ).length,
+      };
+    }),
+  );
 
   const state = await getOrCreatePhaseState(phaseId);
   const stageStatus = state.get("status") as PhaseStatus;
