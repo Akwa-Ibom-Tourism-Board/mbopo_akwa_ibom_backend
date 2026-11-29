@@ -46,6 +46,14 @@ const KNOWLEDGE = ["Knowledge", "Reasoning", "Composure", "Communication"];
 const VIDEO = ["Presentation", "Confidence", "Clarity", "Authenticity"];
 
 const auditionRounds: Round[] = [
+    {
+    id: "s1-video",
+    stage: CandidateStage.Auditions,
+    code: "V",
+    name: "Video Pitch",
+    guidance: "Watch the candidate's submitted video pitch, then score it below.",
+    criteria: VIDEO,
+  },
   {
     id: "s1-intro",
     stage: CandidateStage.Auditions,
@@ -55,14 +63,6 @@ const auditionRounds: Round[] = [
     prompt:
       "Please introduce yourself to the judges. Tell us your name, what you do, where you are from and one thing that makes you unique.",
     criteria: CORE,
-  },
-  {
-    id: "s1-video",
-    stage: CandidateStage.Auditions,
-    code: "V",
-    name: "Video Pitch",
-    guidance: "Watch the candidate's submitted video pitch, then score it below.",
-    criteria: VIDEO,
   },
   {
     id: "s2-walk",
