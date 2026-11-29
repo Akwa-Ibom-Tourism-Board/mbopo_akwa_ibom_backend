@@ -6,7 +6,7 @@ import { User } from "../../../auth/User";
 import { Application, ApplicationStatus } from "../../../applicants/application/Application";
 import { AdminRole } from "../../users/AdminUser";
 import { serializeCandidateForViewer } from "../../helpers/candidate.helpers";
-import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
+import { applicationIdsForJudge, groupMembershipFor } from "../../helpers/judge-groups.helpers";
 import { parsePageParams, buildPageMeta } from "../../helpers/pagination.helpers";
 import { SENATORIAL_DISTRICTS } from "../../../configurations/constants";
 
@@ -76,10 +76,18 @@ const listContestantsService = errorUtilities.withServiceErrorHandling(
     const users = await User.findAll({ where: { id: { [Op.in]: applicantIds } } });
     const userById = new Map(users.map((user) => [user.get("id") as string, user]));
 
+    const membership = await groupMembershipFor(applications.map((a) => a.get("id") as string));
+
     const data = applications
       .map((application) => {
         const user = userById.get(application.get("applicantId") as string);
-        return user ? serializeCandidateForViewer(user, application, viewerRole) : null;
+        if (!user) return null;
+        const group = membership.get(application.get("id") as string);
+        return {
+          ...serializeCandidateForViewer(user, application, viewerRole),
+          groupId: group?.groupId ?? null,
+          groupName: group?.groupName ?? null,
+        };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);
 

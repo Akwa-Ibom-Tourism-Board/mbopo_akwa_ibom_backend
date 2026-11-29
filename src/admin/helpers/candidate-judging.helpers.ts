@@ -62,9 +62,12 @@ export function participantsOf(phaseId: PhaseId, applications: Application[]): J
 }
 
 export interface JudgingDecisionPatch {
-  phase?: PhaseId;
-  stage?: CandidateStage;
-  candidateStatus?: CandidateJudgingStatus;
+  // Nullable so a full reset (see stages/services/reset-phase.service.ts)
+  // can send someone all the way back to "never entered judging" —
+  // auditions has no previous phase to return to.
+  phase?: PhaseId | null;
+  stage?: CandidateStage | null;
+  candidateStatus?: CandidateJudgingStatus | null;
   disqualificationReason?: string | null;
   eliminatedAtPhase?: string | null;
   disqualifiedAtPhase?: string | null;

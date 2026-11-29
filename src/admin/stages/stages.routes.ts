@@ -9,6 +9,7 @@ import getStageCandidates from "./controllers/get-stage-candidates";
 import openPhase from "./controllers/open-phase";
 import closePhase from "./controllers/close-phase";
 import reopenPhase from "./controllers/reopen-phase";
+import resetPhase from "./controllers/reset-phase";
 
 const router = express.Router();
 
@@ -46,6 +47,13 @@ router.post(
   requireCapability("stages.open"),
   validateParams(phaseParamSchema),
   reopenPhase,
+);
+router.post(
+  "/:phase/reset",
+  authenticateAdmin,
+  requireCapability("stages.reset"),
+  validateParams(phaseParamSchema),
+  resetPhase,
 );
 
 export default router;

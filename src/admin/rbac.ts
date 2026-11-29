@@ -66,6 +66,10 @@ export type Capability =
   | "stages.close"
   | "stages.open"
   | "stages.reopenAny"
+  // Wipes a stage's own scores (and anything later, already touched) back
+  // to never-opened — unlike reopenAny, which keeps the reopened stage's
+  // own scores. Destructive and irreversible, so Super Admin only.
+  | "stages.reset"
   // Voting platform
   | "voting.pricing"
   | "voting.news"
@@ -153,6 +157,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
 
   "stages.open": [AdminRole.SuperAdmin, AdminRole.Admin],
   "stages.reopenAny": [AdminRole.SuperAdmin],
+  "stages.reset": [AdminRole.SuperAdmin],
 
   "voting.pricing": [AdminRole.SuperAdmin, AdminRole.Admin],
   "voting.news": [AdminRole.SuperAdmin, AdminRole.Admin, AdminRole.Media],
