@@ -19,6 +19,11 @@ export type Capability =
   // whether they ever finish. Customer Service can see but not manage.
   | "applicants.view"
   | "applicants.manage"
+  // Hard-deleting a participant account entirely — Super Admin only, unlike
+  // every other applicant action (shared with Admin via "applicants.manage").
+  // Mirrors "users.delete" for staff accounts: the one action with no undo
+  // gets the highest bar.
+  | "applicants.delete"
   // The unified Participants view (src/admin/participants) — one detail
   // page reachable from the Candidates/Applicants/Contestants tabs alike.
   // Route-level gate only: who's even allowed to call the endpoint.
@@ -92,6 +97,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
     AdminRole.CustomerService,
   ],
   "applicants.manage": [AdminRole.SuperAdmin, AdminRole.Admin],
+  "applicants.delete": [AdminRole.SuperAdmin],
 
   "participants.view": [
     AdminRole.SuperAdmin,

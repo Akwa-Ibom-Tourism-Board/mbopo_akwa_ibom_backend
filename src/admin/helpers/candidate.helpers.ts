@@ -40,6 +40,12 @@ export function serializeCandidateForViewer(
     id: json.id ?? null,
     applicantId: userJson.id,
     name,
+    // Account state — a disabled participant can't log in (see auth/
+    // services/login.service.ts). Shown alongside the rest of the base
+    // tier since it's no more sensitive than the status/stage fields
+    // already there, and every role that can see a participant at all
+    // benefits from knowing their account is disabled.
+    active: userJson.active,
     photo: userJson.avatarUrl ?? null,
     lga: json.localGovernment ?? null,
     senatorialDistrict: senatorialDistrictOf(json.localGovernment),

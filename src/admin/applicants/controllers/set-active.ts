@@ -5,7 +5,11 @@ import setApplicantActiveService from "../services/set-active.service";
 
 const setActive = errorUtilities.withControllerErrorHandling(
   async (request: Request, response: Response) => {
-    const result = await setApplicantActiveService(request.params.id, request.body.active);
+    const result = await setApplicantActiveService(
+      request.adminUser!.id,
+      request.params.id,
+      request.body.active,
+    );
     return responseUtilities.responseHandler(
       response,
       result.message,

@@ -7,7 +7,9 @@ import requireCapability from "../middleware/require-capability";
 import list from "./controllers/list";
 import getOne from "./controllers/get-one";
 import setActive from "./controllers/set-active";
+import bulkSetActive from "./controllers/bulk-set-active";
 import deleteApplicant from "./controllers/delete";
+import bulkDelete from "./controllers/bulk-delete";
 import submitForApplicant from "./controllers/submit-for-applicant";
 import { MAX_LIMIT } from "../helpers/pagination.helpers";
 
@@ -23,6 +25,15 @@ const listQuerySchema = Joi.object({
 });
 
 const setActiveSchema = Joi.object({ active: Joi.boolean().required() });
+
+const idsSchema = Joi.array().items(Joi.string().uuid()).min(1).required();
+
+const bulkSetActiveSchema = Joi.object({
+  ids: idsSchema,
+  active: Joi.boolean().required(),
+});
+
+const bulkDeleteSchema = Joi.object({ ids: idsSchema });
 
 const submitForApplicantSchema = Joi.object({
   // Admin/Super Admin may force a submission through even with required
@@ -53,12 +64,28 @@ router.patch(
   validate(setActiveSchema),
   setActive,
 );
+router.post(
+  "/bulk-active",
+  authenticateAdmin,
+  requireCapability("applicants.manage"),
+  validate(bulkSetActiveSchema),
+  bulkSetActive,
+);
+// Hard delete is Super Admin only — everything else on this router is
+// shared with Admin via "applicants.manage".
 router.delete(
   "/:id",
   authenticateAdmin,
-  requireCapability("applicants.manage"),
+  requireCapability("applicants.delete"),
   validateParams(idParamSchema),
   deleteApplicant,
+);
+router.post(
+  "/bulk-delete",
+  authenticateAdmin,
+  requireCapability("applicants.delete"),
+  validate(bulkDeleteSchema),
+  bulkDelete,
 );
 // Submits a draft on the applicant's behalf — staff assisting someone who
 // can't finish the process themselves. Same reference code and
