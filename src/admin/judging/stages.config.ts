@@ -43,6 +43,7 @@ export interface StageConfig {
 
 const CORE = ["Confidence", "Speech", "Personality", "Composure", "Clarity"];
 const KNOWLEDGE = ["Knowledge", "Reasoning", "Composure", "Communication"];
+const VIDEO = ["Presentation", "Confidence", "Clarity", "Authenticity"];
 
 const auditionRounds: Round[] = [
   {
@@ -56,14 +57,12 @@ const auditionRounds: Round[] = [
     criteria: CORE,
   },
   {
-    id: "s1-written",
+    id: "s1-video",
     stage: CandidateStage.Auditions,
-    code: "W",
-    name: "Written examination",
-    guidance: "Tests intelligence and IQ. Enter the marked result on the 1–10 scale.",
-    criteria: ["Examination score"],
-    criteriaNote:
-      "The document lists the written exam but gives no breakdown — modelled as a single 1–10 score. Confirm how exam marks map onto the scale.",
+    code: "V",
+    name: "Video Pitch",
+    guidance: "Watch the candidate's submitted video pitch, then score it below.",
+    criteria: VIDEO,
   },
   {
     id: "s2-walk",
@@ -245,7 +244,7 @@ export const STAGES: StageConfig[] = [
     order: 1,
     name: "Auditions",
     summary:
-      "A single audition stage — introduction, a short written exam, a walk & presentation, and a quick question — scored together. Judges decide manually who goes through; there's no automatic per-LGA/per-district quota.",
+      "A single audition stage — introduction, their video pitch, a walk & presentation, and a quick question — scored together. Judges decide manually who goes through; there's no automatic per-LGA/per-district quota.",
     advanceTarget: { count: 31, label: "Judges' choice" },
     rounds: auditionRounds,
   },
