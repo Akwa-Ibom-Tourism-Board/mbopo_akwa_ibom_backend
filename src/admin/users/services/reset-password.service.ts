@@ -5,6 +5,7 @@ import { hashData } from "../../../auth/auth.helpers";
 import { AdminUser, AdminRole } from "../AdminUser";
 import { generateTemporaryPassword, assertTargetVisible } from "../../helpers/admin-users.helpers";
 import { recordActivity } from "../../helpers/activity.helpers";
+import { sendAdminPasswordResetEmail } from "../../helpers/auth-email.helpers";
 
 const resetAdminUserPasswordService = errorUtilities.withServiceErrorHandling(
   async (actorId: string, actorRole: AdminRole, targetId: string) => {
@@ -27,9 +28,16 @@ const resetAdminUserPasswordService = errorUtilities.withServiceErrorHandling(
       `Reset the password of ${admin.get("firstName")} ${admin.get("lastName")}`,
     );
 
+    const emailQueued = await sendAdminPasswordResetEmail({
+      firstName: admin.get("firstName") as string | null,
+      email: admin.get("email") as string,
+      temporaryPassword,
+    });
+
     return responseUtilities.handleServicesResponse(StatusCodes.OK, "Password reset", {
       email: admin.get("email"),
       temporaryPassword,
+      emailQueued,
     });
   },
 );
