@@ -24,6 +24,13 @@ const listQuerySchema = Joi.object({
 
 const setActiveSchema = Joi.object({ active: Joi.boolean().required() });
 
+const submitForApplicantSchema = Joi.object({
+  // Admin/Super Admin may force a submission through even with required
+  // fields or declarations missing — see submit-for-applicant.service.ts.
+  // Never sent by the applicant's own self-service submit route.
+  skipCompletenessCheck: Joi.boolean().optional(),
+});
+
 router.get(
   "/",
   authenticateAdmin,
@@ -54,14 +61,16 @@ router.delete(
   deleteApplicant,
 );
 // Submits a draft on the applicant's behalf — staff assisting someone who
-// can't finish the process themselves. Same completeness check, reference
-// code, and confirmation email as a normal self-submission; see
+// can't finish the process themselves. Same reference code and
+// confirmation email as a normal self-submission, and the same
+// completeness check unless skipCompletenessCheck is explicitly set; see
 // submit-for-applicant.service.ts.
 router.post(
   "/:id/submit",
   authenticateAdmin,
   requireCapability("applicants.manage"),
   validateParams(idParamSchema),
+  validate(submitForApplicantSchema),
   submitForApplicant,
 );
 

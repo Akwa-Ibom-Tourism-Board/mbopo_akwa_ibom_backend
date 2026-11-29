@@ -62,8 +62,17 @@ const assertDraftApplication = (application: Application | null): Application =>
  * (see applicationSubmitSchema) — whether it actually exists is checked
  * afterwards, out of band, by vin-verification-queue.ts, so this never waits
  * on (or blocks submission for) a DVP round trip.
+ *
+ * `skipCompletenessCheck` exists only for admin/staff submitting on an
+ * applicant's behalf (see admin/applicants/services/submit-for-applicant.service.ts)
+ * — the self-service route never passes it, so an applicant can never skip
+ * their own required fields/declarations this way.
  */
-const finalizeSubmission = (applicantId: string, payload: Record<string, any>) =>
+const finalizeSubmission = (
+  applicantId: string,
+  payload: Record<string, any>,
+  skipCompletenessCheck: boolean,
+) =>
   database.transaction(async (transaction) => {
     const application = assertDraftApplication(
       await findApplicationForUpdate(applicantId, transaction),
@@ -73,7 +82,9 @@ const finalizeSubmission = (applicantId: string, payload: Record<string, any>) =
       await application.update(normalizeDraftPayload(payload), { transaction });
     }
 
-    assertComplete(application);
+    if (!skipCompletenessCheck) {
+      assertComplete(application);
+    }
 
     // Reset to "pending" in case a prior VIN verification attempt (e.g. a
     // never-submitted earlier draft, long since abandoned) left a stale
@@ -115,14 +126,22 @@ const finalizeSubmission = (applicantId: string, payload: Record<string, any>) =
   });
 
 const submitService = errorUtilities.withServiceErrorHandling(
-  async (applicantId: string, payload: Record<string, any>) => {
+  async (
+    applicantId: string,
+    payload: Record<string, any>,
+    options: { skipCompletenessCheck?: boolean } = {},
+  ) => {
     let result: Awaited<ReturnType<typeof finalizeSubmission>> | undefined;
 
     // The 6-digit reference code is random, so a (rare) collision on its
     // unique index rolls the transaction back; retry with a fresh code.
     for (let attempt = 1; !result; attempt++) {
       try {
-        result = await finalizeSubmission(applicantId, payload);
+        result = await finalizeSubmission(
+          applicantId,
+          payload,
+          !!options.skipCompletenessCheck,
+        );
       } catch (error) {
         if (
           error instanceof UniqueConstraintError &&

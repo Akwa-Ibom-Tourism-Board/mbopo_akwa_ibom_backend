@@ -8,6 +8,7 @@ const submitForApplicant = errorUtilities.withControllerErrorHandling(
     const result = await submitForApplicantService(
       request.adminUser!.id,
       request.params.id,
+      !!request.body?.skipCompletenessCheck,
     );
     return responseUtilities.responseHandler(
       response,
