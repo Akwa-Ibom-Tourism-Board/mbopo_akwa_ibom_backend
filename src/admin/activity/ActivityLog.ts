@@ -13,7 +13,8 @@ export type ActivityCategory =
   | "complaints"
   | "access"
   | "settings"
-  | "groups";
+  | "groups"
+  | "notifications";
 
 export interface ActivityLogAttributes {
   id: string;

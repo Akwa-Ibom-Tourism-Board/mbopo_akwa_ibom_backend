@@ -95,7 +95,9 @@ export type Capability =
   // Judge groups: who's assigned to which judging panel. Super Admin/Admin
   // only — judges never manage their own assignments, only see the effect
   // of them (see judge-groups.helpers.ts).
-  | "groups.manage";
+  | "groups.manage"
+  // Sending in-app notifications (optionally emailed) to applicants.
+  | "notifications.send";
 
 export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
   "applicants.view": [
@@ -187,6 +189,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
   "activity.view": [AdminRole.SuperAdmin, AdminRole.Admin],
   "registration.manage": [AdminRole.SuperAdmin, AdminRole.Admin],
   "groups.manage": [AdminRole.SuperAdmin, AdminRole.Admin],
+  "notifications.send": [AdminRole.SuperAdmin, AdminRole.Admin],
 };
 
 // Which roles a given role may create/edit/deactivate. SuperAdmin is never

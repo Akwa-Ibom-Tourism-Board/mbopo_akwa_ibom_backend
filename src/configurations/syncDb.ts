@@ -16,6 +16,7 @@ import "../registration/RegistrationSetting";
 import "../admin/groups/Group";
 import "../admin/groups/GroupJudge";
 import "../admin/groups/GroupCandidate";
+import "../admin/broadcasts/NotificationBroadcast";
 
 export async function syncDatabases() {
   console.log("📥 Registering models...");
