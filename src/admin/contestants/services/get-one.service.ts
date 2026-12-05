@@ -4,7 +4,7 @@ import { StatusCodes } from "../../../configurations/statusCodes";
 import { User } from "../../../auth/User";
 import { Application, ApplicationStatus } from "../../../applicants/application/Application";
 import { AdminRole } from "../../users/AdminUser";
-import { serializeCandidateForViewer } from "../../helpers/candidate.helpers";
+import { serializeCandidateForViewer, groupIdentityOf } from "../../helpers/candidate.helpers";
 import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
 
 const getContestantService = errorUtilities.withServiceErrorHandling(
@@ -32,6 +32,7 @@ const getContestantService = errorUtilities.withServiceErrorHandling(
       {
         ...serializeCandidateForViewer(user, application, viewerRole),
         ...(inMyGroup === undefined ? {} : { inMyGroup }),
+        ...(inMyGroup ? groupIdentityOf(user) : {}),
       },
     );
   },

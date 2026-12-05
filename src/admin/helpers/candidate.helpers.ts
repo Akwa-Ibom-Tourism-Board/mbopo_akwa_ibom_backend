@@ -15,7 +15,8 @@ import { AdminRole } from "../users/AdminUser";
  *    story, the VIN as entered (draftVin) and its verification outcome.
  *  - + candidates.viewIdentity (Admin/Super Admin only): raw NIN, and the
  *    separately-confirmed `vin` an applicant now owns once verification
- *    actually succeeds.
+ *    actually succeeds. The one exception: a Judge gets these for the
+ *    candidates in their own group(s) — see groupIdentityOf below.
  *
  * `application` is nullable so this also serves the unified Participants
  * view (src/admin/participants) for someone who registered but never
@@ -135,5 +136,18 @@ export function serializeCandidateForViewer(
     ...details,
     nin: userJson.nin ?? null,
     vin: userJson.vin ?? null,
+  };
+}
+
+/**
+ * Identity fields a Judge may see, and only for a candidate in their own
+ * group(s) — callers must check membership before spreading this in.
+ */
+export function groupIdentityOf(user: User) {
+  const json: any = user.toJSON();
+  return {
+    nin: json.nin ?? null,
+    vin: json.vin ?? null,
+    identityVerified: Boolean(json.identityVerified),
   };
 }

@@ -1,9 +1,10 @@
-import express from "express";
+import express, { Request, Response, NextFunction } from "express";
 import Joi from "joi";
 import { validateQuery, validateParams } from "../../configurations/validate";
 import validate from "../../configurations/validate";
 import authenticateAdmin from "../middleware/authenticate-admin";
 import requireCapability from "../middleware/require-capability";
+import { can, type Capability } from "../rbac";
 import { ALL_PHASE_IDS } from "./phases.config";
 import { SCORE_MIN, SCORE_MAX } from "./stages.config";
 import { JudgeScoreStatus } from "./JudgeScore";
@@ -20,6 +21,16 @@ import submitResultsAndClose from "./controllers/submit-results-and-close";
 import { getCandidateScores, getPhaseScores } from "./controllers/admin-scores";
 
 const router = express.Router();
+
+// For Auditions, whoever may decide it (Admin / Super Admin) passes too;
+// every other stage needs the given capability.
+const requireResultsAccess = (capability: Capability) => {
+  const fallback = requireCapability(capability);
+  return (request: Request, response: Response, next: NextFunction) =>
+    request.params.phase === "auditions" && can(request.adminUser?.role, "results.decideAuditions")
+      ? next()
+      : fallback(request, response, next);
+};
 
 const applicationParamSchema = Joi.object({
   applicationId: Joi.string().uuid().required(),
@@ -97,7 +108,7 @@ router.get(
 router.get(
   "/results-standings/:phase",
   authenticateAdmin,
-  requireCapability("results.submit"),
+  requireResultsAccess("results.submit"),
   validateParams(phaseParamSchema),
   getResultsStandings,
 );
@@ -119,7 +130,7 @@ router.post(
 router.post(
   "/results/:phase/and-close",
   authenticateAdmin,
-  requireCapability("results.submitAnytime"),
+  requireResultsAccess("results.submitAnytime"),
   validateParams(phaseParamSchema),
   validate(passedIdsSchema),
   submitResultsAndClose,

@@ -5,7 +5,7 @@ import { StatusCodes } from "../../../configurations/statusCodes";
 import { User } from "../../../auth/User";
 import { Application, ApplicationStatus } from "../../../applicants/application/Application";
 import { AdminRole } from "../../users/AdminUser";
-import { serializeCandidateForViewer } from "../../helpers/candidate.helpers";
+import { serializeCandidateForViewer, groupIdentityOf } from "../../helpers/candidate.helpers";
 import { applicationIdsForJudge, groupMembershipFor } from "../../helpers/judge-groups.helpers";
 import { parsePageParams, buildPageMeta } from "../../helpers/pagination.helpers";
 import { SENATORIAL_DISTRICTS } from "../../../configurations/constants";
@@ -92,6 +92,7 @@ const listContestantsService = errorUtilities.withServiceErrorHandling(
           groupId: group?.groupId ?? null,
           groupName: group?.groupName ?? null,
           ...(isJudge ? { inMyGroup: myGroup.has(application.get("id") as string) } : {}),
+          ...(isJudge && myGroup.has(application.get("id") as string) ? groupIdentityOf(user) : {}),
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);

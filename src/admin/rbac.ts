@@ -63,6 +63,9 @@ export type Capability =
   | "judging.leaderboard"
   | "results.submit"
   | "results.submitAnytime"
+  // Admin / Super Admin choose who goes from Auditions to the Grand Finale
+  // when closing it, without waiting for the judges to finish.
+  | "results.decideAuditions"
   | "stages.close"
   | "stages.open"
   | "stages.reopenAny"
@@ -158,6 +161,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
   "judging.leaderboard": [AdminRole.Judge],
   "results.submit": [AdminRole.Judge, AdminRole.SuperAdmin],
   "results.submitAnytime": [AdminRole.SuperAdmin],
+  "results.decideAuditions": [AdminRole.Admin, AdminRole.SuperAdmin],
   "stages.close": [AdminRole.Admin, AdminRole.SuperAdmin],
 
   "stages.open": [AdminRole.SuperAdmin, AdminRole.Admin],

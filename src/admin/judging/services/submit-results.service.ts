@@ -90,7 +90,10 @@ const submitResultsService = errorUtilities.withServiceErrorHandling(
     );
 
     const hasCapability = (capability: Capability) => can(actorRole, capability);
-    if (!hasCapability("results.submitAnytime")) {
+    const mayDecideNow =
+      hasCapability("results.submitAnytime") ||
+      (phase === "auditions" && hasCapability("results.decideAuditions"));
+    if (!mayDecideNow) {
       const status = await buildFinalizeStatus(phase);
       if (!status.ready) {
         const waiting = status.judges.filter((j) => j.outstanding > 0).map((j) => j.name);
