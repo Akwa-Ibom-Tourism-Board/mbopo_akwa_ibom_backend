@@ -6,7 +6,7 @@ import { JudgeScore, JudgeScoreStatus } from "../JudgeScore";
 import { requireOpenPhase } from "../../helpers/phase-state.helpers";
 import { inField } from "../../helpers/candidate-judging.helpers";
 import { applicationIdsForJudge } from "../../helpers/judge-groups.helpers";
-import { phaseOfRound } from "../stages.config";
+import { phaseOfRound, VIDEO_ROUND_ID } from "../stages.config";
 
 export interface SaveScoreInput {
   applicationId: string;
@@ -38,15 +38,19 @@ const saveScoreService = errorUtilities.withServiceErrorHandling(
       );
     }
 
-    // Groups restrict who a judge may score, not just who's competing — a
-    // judge with no group at all is allowed on nobody; see
-    // judge-groups.helpers.ts.
-    const allowed = await applicationIdsForJudge(judgeId);
-    if (!allowed.includes(input.applicationId)) {
-      throw errorUtilities.createError(
-        "This candidate isn't in any of your groups",
-        StatusCodes.FORBIDDEN,
-      );
+    // In Auditions every judge may score every candidate, except the video
+    // pitch, which stays with the candidate's own group. Grand Finale rounds
+    // are still group-only. See judge-groups.helpers.ts.
+    if (phase !== "auditions" || input.roundId === VIDEO_ROUND_ID) {
+      const allowed = await applicationIdsForJudge(judgeId);
+      if (!allowed.includes(input.applicationId)) {
+        throw errorUtilities.createError(
+          input.roundId === VIDEO_ROUND_ID
+            ? "Only judges in this candidate's group can score the video pitch"
+            : "This candidate isn't in any of your groups",
+          StatusCodes.FORBIDDEN,
+        );
+      }
     }
 
     const [score] = await JudgeScore.findOrCreate({

@@ -14,15 +14,12 @@ const getContestantService = errorUtilities.withServiceErrorHandling(
       throw errorUtilities.createError("Contestant not found", StatusCodes.NOT_FOUND);
     }
 
-    // A Judge can't open a contestant outside their own group(s) directly
-    // by id either — same "not found" a nonexistent id would get, not a
-    // 403 that would confirm the record exists.
-    if (viewerRole === AdminRole.Judge) {
-      const allowed = await applicationIdsForJudge(viewerId);
-      if (!allowed.includes(applicationId)) {
-        throw errorUtilities.createError("Contestant not found", StatusCodes.NOT_FOUND);
-      }
-    }
+    // Every judge may open any submitted candidate (Auditions is open to
+    // all); inMyGroup tells the client what they may score.
+    const inMyGroup =
+      viewerRole === AdminRole.Judge
+        ? (await applicationIdsForJudge(viewerId)).includes(applicationId)
+        : undefined;
 
     const user = await User.findByPk(application.get("applicantId") as string);
     if (!user) {
@@ -32,7 +29,10 @@ const getContestantService = errorUtilities.withServiceErrorHandling(
     return responseUtilities.handleServicesResponse(
       StatusCodes.OK,
       "Contestant fetched",
-      serializeCandidateForViewer(user, application, viewerRole),
+      {
+        ...serializeCandidateForViewer(user, application, viewerRole),
+        ...(inMyGroup === undefined ? {} : { inMyGroup }),
+      },
     );
   },
 );

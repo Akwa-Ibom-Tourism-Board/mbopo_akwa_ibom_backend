@@ -18,6 +18,7 @@ export interface ContestantListQuery {
   candidateStatus?: string;
   page?: unknown;
   limit?: unknown;
+  scope?: string;
 }
 
 const listContestantsService = errorUtilities.withServiceErrorHandling(
@@ -26,10 +27,13 @@ const listContestantsService = errorUtilities.withServiceErrorHandling(
 
     const where: any = { status: ApplicationStatus.Submitted };
 
-    // A Judge only ever sees the contestants in their own group(s) — none
-    // at all if they have no group yet. Every other role is unaffected.
-    if (viewerRole === AdminRole.Judge) {
-      where.id = { [Op.in]: await applicationIdsForJudge(viewerId) };
+    // By default a Judge sees the contestants in their own group(s) — none
+    // at all if they have no group yet. scope=all (Auditions) lifts that.
+    // Every other role is unaffected.
+    const isJudge = viewerRole === AdminRole.Judge;
+    const myGroup = new Set(isJudge ? await applicationIdsForJudge(viewerId) : []);
+    if (isJudge && query.scope !== "all") {
+      where.id = { [Op.in]: [...myGroup] };
     }
 
     // Mutually exclusive in the UI (one dropdown or the other) — LGA wins if
@@ -87,6 +91,7 @@ const listContestantsService = errorUtilities.withServiceErrorHandling(
           ...serializeCandidateForViewer(user, application, viewerRole),
           groupId: group?.groupId ?? null,
           groupName: group?.groupName ?? null,
+          ...(isJudge ? { inMyGroup: myGroup.has(application.get("id") as string) } : {}),
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);

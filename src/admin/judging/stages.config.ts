@@ -45,6 +45,11 @@ const CORE = ["Confidence", "Speech", "Personality", "Composure", "Clarity"];
 const KNOWLEDGE = ["Knowledge", "Reasoning", "Composure", "Communication"];
 const VIDEO = ["Presentation", "Confidence", "Clarity", "Authenticity"];
 
+// The video pitch is the one round tied to judge groups: only the judges of a
+// candidate's own group score it. Every other Auditions round is open to all
+// judges (see judging/services/save-score.service.ts).
+export const VIDEO_ROUND_ID = "s1-video";
+
 const auditionRounds: Round[] = [
     {
     id: "s1-video",

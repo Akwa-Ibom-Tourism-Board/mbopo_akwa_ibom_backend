@@ -43,6 +43,9 @@ const listQuerySchema = Joi.object({
     .optional(),
   page: Joi.number().integer().min(1).optional(),
   limit: Joi.number().integer().min(1).max(MAX_LIMIT).optional(),
+  // "all": a Judge sees every submitted candidate (the Auditions page)
+  // rather than only their own group(s). No effect for other roles.
+  scope: Joi.string().valid("group", "all").optional(),
 });
 
 const YOUTUBE_URL_PATTERN = /^https:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+/;
