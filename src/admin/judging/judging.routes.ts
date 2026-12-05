@@ -19,6 +19,9 @@ import getFinalizeStatus from "./controllers/get-finalize-status";
 import submitResults from "./controllers/submit-results";
 import submitResultsAndClose from "./controllers/submit-results-and-close";
 import { getCandidateScores, getPhaseScores } from "./controllers/admin-scores";
+import errorUtilities from "../../configurations/error-handler";
+import responseUtilities from "../../configurations/response";
+import { enterScoreService, getScoreEntryService } from "./services/score-entry.service";
 
 const router = express.Router();
 
@@ -148,6 +151,27 @@ router.get(
   requireCapability("scores.view"),
   validateParams(applicationParamSchema),
   getCandidateScores,
+);
+router.get(
+  "/scores/entry/:applicationId",
+  authenticateAdmin,
+  requireCapability("scores.enter"),
+  validateParams(applicationParamSchema),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
+    const result = await getScoreEntryService(request.params.applicationId as string);
+    return responseUtilities.responseHandler(response, result!.message, result!.statusCode, result!.data);
+  }),
+);
+router.post(
+  "/scores/entry",
+  authenticateAdmin,
+  requireCapability("scores.enter"),
+  validate(saveScoreSchema.keys({ judgeId: Joi.string().uuid().required() })),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
+    const { judgeId, ...input } = request.body;
+    const result = await enterScoreService(request.adminUser!.id, judgeId, input);
+    return responseUtilities.responseHandler(response, result!.message, result!.statusCode, result!.data);
+  }),
 );
 
 export default router;
