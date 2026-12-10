@@ -49,6 +49,7 @@ export function serializeCandidateForViewer(
     active: userJson.active,
     photo: userJson.avatarUrl ?? null,
     lga: json.localGovernment ?? null,
+    representingLga: json.representingLga ?? json.localGovernment ?? null,
     senatorialDistrict: senatorialDistrictOf(json.localGovernment),
     // null = never started an application at all, distinct from "draft".
     status: json.status ?? null,

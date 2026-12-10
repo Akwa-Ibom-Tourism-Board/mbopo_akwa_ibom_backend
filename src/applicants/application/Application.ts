@@ -60,6 +60,9 @@ export interface ApplicationAttributes {
   declarationTerms?: boolean | null;
   vin?: string | null;
   localGovernment?: string | null;
+  // The LGA they represent in the competition — their own unless an Admin
+  // changes it (see migrations/V24).
+  representingLga?: string | null;
   passportPhotoUrl?: string | null;
   passportPhotoPublicId?: string | null;
   certificateOfOriginUrl?: string | null;
@@ -167,6 +170,7 @@ Application.init(
     // User.vin, written only once a VIN is verified at submit.
     vin: { type: DataTypes.STRING(19), allowNull: true },
     localGovernment: { type: DataTypes.STRING, allowNull: true },
+    representingLga: { type: DataTypes.STRING(64), allowNull: true },
 
     passportPhotoUrl: { type: DataTypes.TEXT, allowNull: true },
     passportPhotoPublicId: { type: DataTypes.TEXT, allowNull: true },
@@ -228,3 +232,15 @@ Application.init(
 );
 
 export default Application;
+
+// A submitted application always has a representing LGA: it defaults to
+// the contestant's own local government until an Admin changes it.
+Application.addHook("beforeSave", (application: Application) => {
+  if (
+    application.get("status") === ApplicationStatus.Submitted &&
+    !application.get("representingLga") &&
+    application.get("localGovernment")
+  ) {
+    application.set("representingLga", application.get("localGovernment") as string);
+  }
+});

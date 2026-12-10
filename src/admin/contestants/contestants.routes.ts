@@ -1,4 +1,11 @@
-import express from "express";
+import express, { Request, Response } from "express";
+import errorUtilities from "../../configurations/error-handler";
+import responseUtilities from "../../configurations/response";
+import {
+  avatarSignatureService,
+  setAvatarService,
+  setRepresentingLgaService,
+} from "./services/admin-photo-lga.service";
 import Joi from "joi";
 import { validateQuery, validateParams } from "../../configurations/validate";
 import validate from "../../configurations/validate";
@@ -24,6 +31,13 @@ import exportVerifiedVin from "./controllers/export-verified-vin";
 import { MAX_LIMIT } from "../helpers/pagination.helpers";
 
 const router = express.Router();
+
+const respond =
+  <A extends unknown[]>(service: (...args: A) => Promise<any>, args: (request: Request) => A) =>
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
+    const result = await service(...args(request));
+    return responseUtilities.responseHandler(response, result.message, result.statusCode, result.data);
+  });
 
 const idParamSchema = Joi.object({ id: Joi.string().uuid().required() });
 
@@ -176,6 +190,52 @@ router.patch(
   validateParams(idParamSchema),
   validate(saveDocumentSchema),
   saveDocument,
+);
+
+// Admin / Super Admin: replace a contestant's profile photo.
+router.post(
+  "/:id/avatar-signature",
+  authenticateAdmin,
+  requireCapability("candidates.editDetails"),
+  validateParams(idParamSchema),
+  respond(avatarSignatureService, (r) => [r.params.id as string]),
+);
+router.patch(
+  "/:id/avatar",
+  authenticateAdmin,
+  requireCapability("candidates.editDetails"),
+  validateParams(idParamSchema),
+  validate(
+    Joi.object({
+      url: Joi.string().uri({ scheme: ["https"] }).required(),
+      publicId: Joi.string().trim().max(512).required(),
+    }),
+  ),
+  respond(setAvatarService, (r) => [r.adminUser!.id, r.params.id as string, r.body]),
+);
+
+// The LGA a contestant represents — one or many at once (compile flow).
+router.patch(
+  "/representing-lga",
+  authenticateAdmin,
+  requireCapability("candidates.editDetails"),
+  validate(
+    Joi.object({
+      items: Joi.array()
+        .items(
+          Joi.object({
+            id: Joi.string().uuid().required(),
+            lga: Joi.string()
+              .valid(...AKWA_IBOM_LGAS)
+              .required(),
+          }),
+        )
+        .min(1)
+        .max(500)
+        .required(),
+    }),
+  ),
+  respond(setRepresentingLgaService, (r) => [r.adminUser!.id, r.body.items]),
 );
 
 export default router;
