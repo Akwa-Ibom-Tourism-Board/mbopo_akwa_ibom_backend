@@ -32,7 +32,7 @@ const evaluateEligibility = (ninResult: NINVerificationResult, dateOfBirth: stri
     reasons.push("Applicants must be female");
   }
   if (!isEligibleAge(dateOfBirth)) {
-    reasons.push("Applicants must be between 22 and 27 years old");
+    reasons.push("Applicants must be between 18 and 50 years old");
   }
   // NIN-sourced: a blank/missing address state fails closed.
   // if (!isAkwaIbomIndigene({ state: ninResult.addressState ?? undefined })) {
