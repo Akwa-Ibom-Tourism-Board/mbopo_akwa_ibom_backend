@@ -21,7 +21,11 @@ import submitResultsAndClose from "./controllers/submit-results-and-close";
 import { getCandidateScores, getPhaseScores } from "./controllers/admin-scores";
 import errorUtilities from "../../configurations/error-handler";
 import responseUtilities from "../../configurations/response";
-import { enterScoreService, getScoreEntryService } from "./services/score-entry.service";
+import {
+  deleteJudgeScoresService,
+  enterScoreService,
+  getScoreEntryService,
+} from "./services/score-entry.service";
 
 const router = express.Router();
 
@@ -170,6 +174,33 @@ router.post(
   errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
     const { judgeId, ...input } = request.body;
     const result = await enterScoreService(request.adminUser!.id, judgeId, input);
+    return responseUtilities.responseHandler(response, result!.message, result!.statusCode, result!.data);
+  }),
+);
+
+// Delete a judge's Auditions scores. `scope` must be explicit, so a missing
+// applicationId can never turn a single delete into a delete of everything.
+router.delete(
+  "/scores/entry",
+  authenticateAdmin,
+  requireCapability("scores.enter"),
+  validateQuery(
+    Joi.object({
+      judgeId: Joi.string().uuid().required(),
+      scope: Joi.string().valid("candidate", "all").required(),
+      applicationId: Joi.string().uuid().when("scope", {
+        is: "candidate",
+        then: Joi.required(),
+        otherwise: Joi.forbidden(),
+      }),
+    }),
+  ),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
+    const { judgeId, applicationId } = request.validatedQuery as {
+      judgeId: string;
+      applicationId?: string;
+    };
+    const result = await deleteJudgeScoresService(request.adminUser!.id, judgeId, applicationId);
     return responseUtilities.responseHandler(response, result!.message, result!.statusCode, result!.data);
   }),
 );
