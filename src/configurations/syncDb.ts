@@ -9,7 +9,7 @@ import "../admin/stages/PhaseState";
 import "../admin/activity/ActivityLog";
 import "../messages/MessageReply";
 import "../messages/ComplainantReply";
-import "../admin/voting-content/VoteTier";
+import "../voting/models";
 import "../admin/voting-content/NewsPost";
 import "../admin/voting-content/Sponsor";
 import "../registration/RegistrationSetting";

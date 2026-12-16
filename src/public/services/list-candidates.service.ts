@@ -24,7 +24,11 @@ const listCandidatesService = errorUtilities.withServiceErrorHandling(
       stage: CandidateStage.GrandFinale,
     };
     if (query.lga?.trim() && (AKWA_IBOM_LGAS as readonly string[]).includes(query.lga.trim())) {
-      where.localGovernment = query.lga.trim();
+      const lga = query.lga.trim();
+      where[Op.or] = [
+        { representingLga: lga },
+        { representingLga: null, localGovernment: lga },
+      ];
     }
 
     const applications = await Application.findAll({ where, order: [["voteCount", "DESC"]] });

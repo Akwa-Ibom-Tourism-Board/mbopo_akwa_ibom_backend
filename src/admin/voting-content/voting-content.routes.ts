@@ -5,8 +5,7 @@ import validate from "../../configurations/validate";
 import authenticateAdmin from "../middleware/authenticate-admin";
 import requireCapability from "../middleware/require-capability";
 import uploadSignature from "./controllers/upload-signature";
-import getTiers from "./controllers/get-tiers";
-import saveTiers from "./controllers/save-tiers";
+import votingSettings from "../../voting/admin-settings";
 import listNews from "./controllers/list-news";
 import saveNews from "./controllers/save-news";
 import deleteNews from "./controllers/delete-news";
@@ -22,14 +21,6 @@ const uploadSignatureSchema = Joi.object({
   scope: Joi.string().valid("news", "sponsor").required(),
   id: Joi.string().uuid().required(),
   slot: Joi.string().uuid().required(),
-});
-
-const tierSchema = Joi.object({
-  votes: Joi.number().integer().positive().required(),
-  priceNaira: Joi.number().integer().positive().required(),
-});
-const saveTiersSchema = Joi.object({
-  tiers: Joi.array().items(tierSchema).min(1).required(),
 });
 
 const newsSchema = Joi.object({
@@ -51,8 +42,8 @@ const sponsorSchema = Joi.object({
   logoUrl: Joi.string().uri().allow(null).optional(),
 });
 
-// "voting.pricing" / "voting.news" / "voting.sponsors" each gate their own
-// sub-area — Media holds news/sponsors but never pricing (see rbac.ts).
+// "voting.settings" / "voting.news" / "voting.sponsors" each gate their own
+// sub-area — Media holds news/sponsors but never settings (see rbac.ts).
 router.post(
   "/upload-signature",
   authenticateAdmin,
@@ -61,14 +52,7 @@ router.post(
   uploadSignature,
 );
 
-router.get("/pricing", authenticateAdmin, requireCapability("voting.pricing"), getTiers);
-router.put(
-  "/pricing",
-  authenticateAdmin,
-  requireCapability("voting.pricing"),
-  validate(saveTiersSchema),
-  saveTiers,
-);
+router.use(votingSettings);
 
 router.get("/news", authenticateAdmin, requireCapability("voting.news"), listNews);
 router.post("/news", authenticateAdmin, requireCapability("voting.news"), validate(newsSchema), saveNews);

@@ -79,7 +79,7 @@ export type Capability =
   // breakdown) for Admin/Super Admin — they still can't enter or edit any.
   | "scores.view"
   // Voting platform
-  | "voting.pricing"
+  | "voting.settings"
   | "voting.news"
   | "voting.sponsors"
   // Media's own upload path (Stage 4)
@@ -172,7 +172,7 @@ export const PERMISSIONS: Record<Capability, readonly AdminRole[]> = {
   "stages.reset": [AdminRole.SuperAdmin],
   "scores.view": [AdminRole.SuperAdmin, AdminRole.Admin],
 
-  "voting.pricing": [AdminRole.SuperAdmin, AdminRole.Admin],
+  "voting.settings": [AdminRole.SuperAdmin, AdminRole.Admin],
   "voting.news": [AdminRole.SuperAdmin, AdminRole.Admin, AdminRole.Media],
   "voting.sponsors": [AdminRole.SuperAdmin, AdminRole.Admin, AdminRole.Media],
 

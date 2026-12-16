@@ -42,8 +42,9 @@ export function serializeCandidateForPublic(user: User, application: Application
   return {
     id: json.id,
     name: [userJson.firstName, userJson.lastName].filter(Boolean).join(" "),
-    lga: json.localGovernment ?? null,
-    senatorialDistrict: senatorialDistrictOf(json.localGovernment),
+    // Finalists are shown under the LGA they represent in the contest.
+    lga: json.representingLga ?? json.localGovernment ?? null,
+    senatorialDistrict: senatorialDistrictOf(json.representingLga ?? json.localGovernment),
     stage: json.stage,
     photo: userJson.avatarUrl ?? null,
     gallery,

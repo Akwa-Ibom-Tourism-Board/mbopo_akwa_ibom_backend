@@ -1,12 +1,14 @@
-import express from "express";
+import express, { Request, Response } from "express";
+import rateLimit from "express-rate-limit";
 import Joi from "joi";
 import validate, { validateQuery, validateParams } from "../configurations/validate";
-import { limiter } from "../configurations/rate-limit";
+import verifyCaptcha from "../configurations/captcha";
+import errorUtilities from "../configurations/error-handler";
+import responseUtilities from "../configurations/response";
+import { castVoteService, requestVoteCodeService, votingStateService } from "../voting/vote.service";
 import { AKWA_IBOM_LGAS } from "../configurations/constants";
 import listCandidates from "./controllers/list-candidates";
 import getCandidate from "./controllers/get-candidate";
-import castVote from "./controllers/cast-vote";
-import getPricing from "./controllers/get-pricing";
 import getNews from "./controllers/get-news";
 import getSponsors from "./controllers/get-sponsors";
 
@@ -20,21 +22,54 @@ const listQuerySchema = Joi.object({
     .optional(),
 });
 
-const castVoteSchema = Joi.object({
+const voterSchema = Joi.object({
   candidateId: Joi.string().uuid().required(),
-  votes: Joi.number().integer().min(1).max(10_000).required(),
+  email: Joi.string().trim().email().max(254).required(),
+  deviceId: Joi.string().uuid().required(),
 });
+
+// Looser than the sign-in limiter on purpose: many phones share one mobile
+// carrier IP. The per-email limits in vote.service.ts do the fine control.
+const voteLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: "Too many requests, please try again in a minute",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const reply = (response: Response, result: any) =>
+  responseUtilities.responseHandler(response, result.message, result.statusCode, result.data);
 
 // Entirely unauthenticated — this is the public voting site's own API.
 router.get("/candidates", validateQuery(listQuerySchema), listCandidates);
 router.get("/candidates/:id", validateParams(idParamSchema), getCandidate);
-// Stricter limiter than the blanket one in app.ts: this is the one public
-// endpoint that writes anything, and — until real payment verification
-// lands — has nothing else standing between it and abuse. See
-// cast-vote.service.ts's own note on that gap.
-router.post("/votes", limiter, validate(castVoteSchema), castVote);
+router.get(
+  "/voting",
+  validateQuery(Joi.object({ deviceId: Joi.string().uuid().optional() })),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) =>
+    reply(response, await votingStateService(request.validatedQuery!.deviceId)),
+  ),
+);
+// The only public writes. Captcha guards the step that sends email.
+router.post(
+  "/votes/code",
+  voteLimiter,
+  verifyCaptcha,
+  validate(voterSchema),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) =>
+    reply(response, await requestVoteCodeService(request.body)),
+  ),
+);
+router.post(
+  "/votes",
+  voteLimiter,
+  validate(voterSchema.keys({ code: Joi.string().pattern(/^\d{6}$/).required() })),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) =>
+    reply(response, await castVoteService(request.body, request.ip ?? "")),
+  ),
+);
 
-router.get("/pricing", getPricing);
 router.get("/news", getNews);
 router.get("/sponsors", getSponsors);
 
