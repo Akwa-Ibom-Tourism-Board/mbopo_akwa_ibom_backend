@@ -31,14 +31,14 @@ export async function getVotingWindow() {
   const opensAt = setting.get("opensAt") as Date | null;
   const closesAt = setting.get("closesAt") as Date | null;
   const now = new Date();
-  const status: VotingStatus =
-    !opensAt || !closesAt
-      ? "unscheduled"
-      : now < opensAt
-        ? "upcoming"
-        : now < closesAt
-          ? "open"
-          : "closed";
+  // No closing time means voting was opened by hand and runs until closed.
+  const status: VotingStatus = !opensAt
+    ? "unscheduled"
+    : now < opensAt
+      ? "upcoming"
+      : !closesAt || now < closesAt
+        ? "open"
+        : "closed";
   return { setting, opensAt, closesAt, status, serverTime: now };
 }
 
