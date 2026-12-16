@@ -5,8 +5,10 @@ import { User } from "../../auth/User";
 import { Application, ApplicationStatus } from "../../applicants/application/Application";
 import { isPubliclyVisible, serializeCandidateForPublic } from "../helpers/public-candidate.helpers";
 
-const getCandidateService = errorUtilities.withServiceErrorHandling(async (candidateId: string) => {
-  const application = await Application.findByPk(candidateId);
+const getCandidateService = errorUtilities.withServiceErrorHandling(async (idOrCode: string) => {
+  const application = /^MAI-/i.test(idOrCode)
+    ? await Application.findOne({ where: { referenceCode: idOrCode.toUpperCase() } })
+    : await Application.findByPk(idOrCode);
   if (
     !application ||
     application.get("status") !== ApplicationStatus.Submitted ||

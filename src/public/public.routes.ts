@@ -14,7 +14,14 @@ import getSponsors from "./controllers/get-sponsors";
 
 const router = express.Router();
 
-const idParamSchema = Joi.object({ id: Joi.string().uuid().required() });
+// A reference code (MAI-2026-123456); ids are still accepted so links shared
+// before the change keep working.
+const candidateParamSchema = Joi.object({
+  id: Joi.alternatives(
+    Joi.string().uuid(),
+    Joi.string().pattern(/^MAI-\d{4}-\d{6}$/i),
+  ).required(),
+});
 
 const listQuerySchema = Joi.object({
   lga: Joi.string()
@@ -43,7 +50,7 @@ const reply = (response: Response, result: any) =>
 
 // Entirely unauthenticated — this is the public voting site's own API.
 router.get("/candidates", validateQuery(listQuerySchema), listCandidates);
-router.get("/candidates/:id", validateParams(idParamSchema), getCandidate);
+router.get("/candidates/:id", validateParams(candidateParamSchema), getCandidate);
 router.get(
   "/voting",
   validateQuery(Joi.object({ deviceId: Joi.string().uuid().optional() })),
