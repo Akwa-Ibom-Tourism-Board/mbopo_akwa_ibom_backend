@@ -48,7 +48,6 @@ export function serializeCandidateForPublic(user: User, application: Application
     stage: json.stage,
     photo: userJson.avatarUrl ?? null,
     gallery,
-    videoPitchUrl: json.videoPitchUrl ?? null,
     additionalVideos: json.additionalVideos ?? [],
     bio: json.bio ?? null,
     voteCount: json.voteCount ?? 0,
