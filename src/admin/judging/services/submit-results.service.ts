@@ -80,7 +80,9 @@ const submitResultsService = errorUtilities.withServiceErrorHandling(
     phase: PhaseId,
     passedIds: string[],
   ): Promise<ReturnType<typeof responseUtilities.handleServicesResponse>> => {
-    await requireOpenPhase(phase);
+    const openState = await requireOpenPhase(phase);
+    // Set when the stage was reopened: who had already gone through.
+    const previouslyPassed = new Set((openState.get("passedIds") as string[] | null) ?? []);
 
     const pool = await getJudgingPool();
     const field = pool.filter(
@@ -140,7 +142,12 @@ const submitResultsService = errorUtilities.withServiceErrorHandling(
     const advanced = await applyJudgingDecision([...passed], {
       candidateStatus: finalRound ? CandidateJudgingStatus.Winner : CandidateJudgingStatus.Advanced,
     });
-    await notifyAdvancement(advanced, finalRound, nextPhaseId(phase));
+    // Anyone who went through before has been told already.
+    await notifyAdvancement(
+      advanced.filter((c) => !previouslyPassed.has(c.get("id") as string)),
+      finalRound,
+      nextPhaseId(phase),
+    );
 
     const [state] = await PhaseState.findOrCreate({ where: { phaseId: phase }, defaults: { phaseId: phase } as any });
     await state.update({
