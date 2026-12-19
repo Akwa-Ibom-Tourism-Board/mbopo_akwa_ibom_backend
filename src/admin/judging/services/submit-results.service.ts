@@ -3,7 +3,7 @@ import responseUtilities from "../../../configurations/response";
 import { StatusCodes } from "../../../configurations/statusCodes";
 import { Application, CandidateJudgingStatus } from "../../../applicants/application/Application";
 import { User } from "../../../auth/User";
-import { queueEmail } from "../../../configurations/email-queue";
+import { queueBulkEmail } from "../../../configurations/email-queue";
 import { candidateAdvancedTemplate } from "../../../applicants/application/emailTemplates/candidateAdvanced";
 import { candidateWinnerTemplate } from "../../../applicants/application/emailTemplates/candidateWinner";
 import { requireOpenPhase } from "../../helpers/phase-state.helpers";
@@ -52,7 +52,7 @@ const notifyAdvancement = async (
             ? candidateWinnerTemplate(firstName)
             : candidateAdvancedTemplate(firstName, describeDestination(nextPhase));
 
-        await queueEmail({
+        await queueBulkEmail({
           to: user.get("email") as string,
           subject: template.subject,
           htmlBody: template.htmlBody,

@@ -6,6 +6,12 @@ import { sendEmail, warmUpEmailTransport, EmailPayload } from "./email-sender";
 const EMAIL_SEND_DELAY_MS = 5_000;
 // Several emails may be sent at once, so one slow send never holds the rest.
 const EMAIL_WORKER_CONCURRENCY = 5;
+// Bulk mail (broadcasts, advancement notices) goes out slowly on its own
+// queue. Mailbox providers such as Gmail throttle a domain that suddenly
+// sends a lot, which delays every email — including sign-in codes. Capped
+// per minute, one at a time, and retried minutes apart, never seconds.
+const BULK_EMAILS_PER_MINUTE = Number(process.env.EMAIL_BULK_PER_MINUTE) || 30;
+const BULK_RETRY_DELAY_MS = 60_000;
 
 if (!configurations.REDIS_URL) {
   console.error("❌ REDIS_URL is not set — queued emails will never be delivered");
@@ -27,8 +33,14 @@ const emailQueue = new Queue("email queue", configurations.REDIS_URL!, {
   },
 });
 
+const bulkEmailQueue = new Queue("bulk email queue", configurations.REDIS_URL!, {
+  limiter: { max: BULK_EMAILS_PER_MINUTE, duration: 60_000 },
+  settings: { guardInterval: 60_000 },
+});
+
 // Without these, a bad Redis URL fails silently and emails just vanish.
 emailQueue.on("error", (error) => console.error("Email queue error:", error.message));
+bulkEmailQueue.on("error", (error) => console.error("Bulk email queue error:", error.message));
 emailQueue.on("ready", () => {
   console.log("📬 Email queue connected to Redis");
   // Open the SMTP connection now so the first email doesn't pay for the
@@ -93,26 +105,52 @@ export const queueEmail = async (payload: EmailPayload, meta?: EmailMeta): Promi
     });
 };
 
-emailQueue.process("sendEmail", EMAIL_WORKER_CONCURRENCY, async (job) => {
-  const { to, subject, htmlBody } = job.data as EmailPayload & { meta?: EmailMeta };
-  await sendEmail({ to, subject, htmlBody });
-});
+// Bulk mail: no deliberate delay, the queue's own rate limit paces it.
+export const queueBulkEmail = async (payload: EmailPayload, meta?: EmailMeta): Promise<void> => {
+  bulkEmailQueue
+    .add(
+      "sendEmail",
+      { ...payload, meta },
+      {
+        attempts: 4,
+        backoff: { type: "exponential", delay: BULK_RETRY_DELAY_MS },
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    )
+    .then((job) => console.log(`Bulk email job ${job.id} queued for ${payload.subject}`))
+    .catch((error) => {
+      console.error("Failed to add email to bulk queue:", error);
+      notifyResultHandlers({ status: "failed", error: error.message }, meta);
+    });
+};
 
-emailQueue.on("completed", (job) => {
-  console.log(`Email job ${job.id} completed`);
-  notifyResultHandlers({ status: "sent" }, job.data?.meta);
-});
+const attachWorker = (queue: Queue.Queue, concurrency: number) => {
+  queue.process("sendEmail", concurrency, async (job) => {
+    const { to, subject, htmlBody } = job.data as EmailPayload & { meta?: EmailMeta };
+    await sendEmail({ to, subject, htmlBody });
+  });
 
-emailQueue.on("failed", (job, err) => {
-  console.error(`Email job ${job?.id} failed: ${err.message}`);
-  // Bull retries "attempts" times before firing "failed" for good — this
-  // is the final, exhausted-retries outcome, not a single attempt's error.
-  if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
-    notifyResultHandlers({ status: "failed", error: err.message }, job.data?.meta);
-  }
-});
+  queue.on("completed", (job) => {
+    console.log(`Email job ${job.id} completed`);
+    notifyResultHandlers({ status: "sent" }, job.data?.meta);
+  });
+
+  queue.on("failed", (job, err) => {
+    console.error(`Email job ${job?.id} failed: ${err.message}`);
+    // Bull retries "attempts" times before firing "failed" for good — this
+    // is the final, exhausted-retries outcome, not a single attempt's error.
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      notifyResultHandlers({ status: "failed", error: err.message }, job.data?.meta);
+    }
+  });
+};
+
+attachWorker(emailQueue, EMAIL_WORKER_CONCURRENCY);
+attachWorker(bulkEmailQueue, 1);
 
 export default {
   queueEmail,
+  queueBulkEmail,
   onEmailResult,
 };

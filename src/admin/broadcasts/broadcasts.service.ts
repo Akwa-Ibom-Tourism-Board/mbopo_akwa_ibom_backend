@@ -3,7 +3,7 @@ import errorUtilities from "../../configurations/error-handler";
 import responseUtilities from "../../configurations/response";
 import { StatusCodes } from "../../configurations/statusCodes";
 import { wrapEmailHtml } from "../../configurations/email";
-import { queueEmail } from "../../configurations/email-queue";
+import { queueBulkEmail } from "../../configurations/email-queue";
 import { User } from "../../auth/User";
 import { Application, ApplicationStatus } from "../../applicants/application/Application";
 import { Notification, NotificationType } from "../../notifications/Notification";
@@ -188,7 +188,7 @@ export const sendBroadcastService = errorUtilities.withServiceErrorHandling(
           input.title,
           input.body,
         );
-        queueEmail({
+        queueBulkEmail({
           to: user.get("email") as string,
           subject: template.subject,
           htmlBody: template.htmlBody,
