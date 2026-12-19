@@ -53,6 +53,8 @@ VotingSetting.init(
     id: { type: DataTypes.INTEGER, primaryKey: true },
     opensAt: { type: DataTypes.DATE, allowNull: true },
     closesAt: { type: DataTypes.DATE, allowNull: true },
+    // How voting codes are sent: "email", "sms" or "both".
+    codeChannel: { type: DataTypes.STRING(10), allowNull: false, defaultValue: "both" },
     updatedBy: {
       type: DataTypes.UUID,
       allowNull: true,

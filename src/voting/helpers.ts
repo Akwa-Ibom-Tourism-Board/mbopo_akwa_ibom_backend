@@ -39,8 +39,16 @@ export async function getVotingWindow() {
       : !closesAt || now < closesAt
         ? "open"
         : "closed";
-  return { setting, opensAt, closesAt, status, serverTime: now };
+  const codeChannel = parseCodeChannel(setting.get("codeChannel"));
+  return { setting, opensAt, closesAt, status, serverTime: now, codeChannel };
 }
+
+export type CodeChannel = "email" | "sms" | "both";
+
+export const CODE_CHANNELS: readonly CodeChannel[] = ["email", "sms", "both"];
+
+const parseCodeChannel = (value: unknown): CodeChannel =>
+  CODE_CHANNELS.includes(value as CodeChannel) ? (value as CodeChannel) : "both";
 
 export async function requireVotingOpen(): Promise<void> {
   const { status } = await getVotingWindow();

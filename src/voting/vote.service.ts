@@ -69,6 +69,16 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
     const identity = voterIdentity({ email, phone });
     const emailHash = identity.hash;
     const bySms = identity.channel === "sms";
+    // Admins choose whether codes go out by email, text message or both.
+    const { codeChannel } = await getVotingWindow();
+    if (codeChannel !== "both" && codeChannel !== identity.channel) {
+      throw fail(
+        codeChannel === "sms"
+          ? "Codes are only being sent by text message right now. Please use your mobile number."
+          : "Codes are only being sent by email right now. Please use your email address.",
+        StatusCodes.BAD_REQUEST,
+      );
+    }
     if (!bySms) {
       const problem = emailProblem(identity.address);
       if (problem) throw fail(problem, StatusCodes.BAD_REQUEST);
@@ -204,7 +214,7 @@ export const castVoteService = errorUtilities.withServiceErrorHandling(
 /** What the site needs to draw the countdown and the "you've voted" state. */
 export const votingStateService = errorUtilities.withServiceErrorHandling(
   async (deviceId?: string) => {
-    const { status, opensAt, closesAt, serverTime } = await getVotingWindow();
+    const { status, opensAt, closesAt, serverTime, codeChannel } = await getVotingWindow();
     const vote = deviceId
       ? await Vote.findOne({ where: { deviceHash: voterHash("device", deviceId) } })
       : null;
@@ -213,6 +223,7 @@ export const votingStateService = errorUtilities.withServiceErrorHandling(
       opensAt,
       closesAt,
       serverTime,
+      codeChannel,
       votedFor: (vote?.get("applicationId") as string | undefined) ?? null,
     });
   },

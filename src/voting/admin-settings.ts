@@ -10,18 +10,19 @@ import requireCapability from "../admin/middleware/require-capability";
 import { recordActivity } from "../admin/helpers/activity.helpers";
 import { database } from "../configurations/database";
 import { Application } from "../applicants/application/Application";
-import { getVotingWindow } from "./helpers";
+import { CODE_CHANNELS, getVotingWindow, type CodeChannel } from "./helpers";
 import { Vote, VoteCode } from "./models";
 
 // Admin / Super Admin: when voting runs, and how many votes are in.
 const router = express.Router();
 
 const send = async (response: Response, message: string) => {
-  const { status, opensAt, closesAt } = await getVotingWindow();
+  const { status, opensAt, closesAt, codeChannel } = await getVotingWindow();
   return responseUtilities.responseHandler(response, message, StatusCodes.OK, {
     status,
     opensAt,
     closesAt,
+    codeChannel,
     totalVotes: await Vote.count(),
   });
 };
@@ -63,6 +64,25 @@ router.put(
         : "Cleared the voting schedule",
     );
     return send(response, "Voting settings saved");
+  }),
+);
+
+// Which channel voting codes are sent by: email only, text message only, or both.
+router.put(
+  "/settings/code-channel",
+  authenticateAdmin,
+  requireCapability("voting.settings"),
+  validate(Joi.object({ codeChannel: Joi.string().valid(...CODE_CHANNELS).required() })),
+  errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) => {
+    const { codeChannel } = request.body as { codeChannel: CodeChannel };
+    const { setting } = await getVotingWindow();
+    await setting.update({ codeChannel, updatedBy: request.adminUser!.id });
+    await recordActivity(
+      request.adminUser!.id,
+      "voting",
+      `Set voting codes to be sent by ${codeChannel === "both" ? "email and text message" : codeChannel === "sms" ? "text message only" : "email only"}`,
+    );
+    return send(response, "Voting code channel saved");
   }),
 );
 
