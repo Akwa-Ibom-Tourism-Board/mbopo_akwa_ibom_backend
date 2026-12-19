@@ -19,7 +19,10 @@ export const maskPhone = (phone: string): string =>
  * own reason goes to the server log, never to the voter.
  */
 export const sendSms = async (to: string, message: string): Promise<void> => {
-  if (!smsConfigured()) throw new Error("Termii is not configured (TERMI_API_KEY / TERMI_BASE_URL)");
+  if (!smsConfigured())
+    throw new Error(
+      "Termii is not configured (TERMI_API_KEY / TERMI_BASE_URL)",
+    );
   try {
     const response = await axios.post(
       `${configurations.TERMI_BASE_URL}/api/sms/send`,
@@ -33,11 +36,16 @@ export const sendSms = async (to: string, message: string): Promise<void> => {
       },
       { timeout: 10_000 },
     );
-    console.log('res', response?.data?.code, response?.data?.message, response?.data?.sms_id);
-    const code = response.data?.code;
-    if (code && code !== "ok") throw new Error(`Termii replied ${JSON.stringify(response.data)}`);
+    const { code, message_id, balance } = response.data ?? {};
+    console.log(
+      `SMS ${maskPhone(to)}: code=${code} msg="${message}" id=${message_id} balance=${balance}`,
+    );
+    if (code && code !== "ok")
+      throw new Error(`Termii replied ${JSON.stringify(response.data)}`);
   } catch (error: any) {
-    const detail = error?.response?.data ? JSON.stringify(error.response.data) : error.message;
+    const detail = error?.response?.data
+      ? JSON.stringify(error.response.data)
+      : error.message;
     console.error(`SMS to ${maskPhone(to)} failed: ${detail}`);
     throw new Error("SMS could not be sent");
   }
