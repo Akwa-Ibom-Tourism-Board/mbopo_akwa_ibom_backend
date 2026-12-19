@@ -1,5 +1,6 @@
 import axios from "axios";
 import configurations from ".";
+import log from "./logger";
 
 // Text messages through Termii (the same account as the hotel platform).
 // Used for voting codes as an alternative to email.
@@ -37,7 +38,7 @@ export const sendSms = async (to: string, message: string): Promise<void> => {
       { timeout: 10_000 },
     );
     const { code, message_id, balance } = response.data ?? {};
-    console.log(
+    log(
       `SMS ${maskPhone(to)}: code=${code} msg="${message}" id=${message_id} balance=${balance}`,
     );
     if (code && code !== "ok")
