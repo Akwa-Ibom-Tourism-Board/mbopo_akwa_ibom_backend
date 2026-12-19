@@ -22,7 +22,7 @@ const MAX_ATTEMPTS = 5;
 // Codes waiting to be emailed beyond which new requests are turned away.
 const MAX_CODE_BACKLOG = Number(process.env.EMAIL_CODE_MAX_BACKLOG) || 300;
 // Text messages cost money, so only this many are sent a day.
-const SMS_DAILY_CAP = Number(process.env.SMS_DAILY_CAP) || 1000;
+const SMS_DAILY_CAP = Number(process.env.SMS_DAILY_CAP) || 2000;
 
 const fail = (message: string, status: number) => errorUtilities.createError(message, status);
 const alreadyVoted = () => fail("You have already voted", StatusCodes.CONFLICT);

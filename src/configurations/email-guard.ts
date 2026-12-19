@@ -45,15 +45,15 @@ export const isGmail = (address: string): boolean =>
   GMAIL_DOMAINS.has(address.trim().toLowerCase().split("@")[1] ?? "");
 
 // Gmail emails allowed per day, rising as the domain proves itself:
-// days 1–2: 400, 3–4: 1,000, 5–7: 2,500, then 5,000 doubling every two days.
+// days 1–2: 3,000, 3–4: 6,000, 5–7: 10,000, then 15,000 doubling every two days.
 // EMAIL_GMAIL_DAILY_CAP replaces the whole schedule with one fixed number.
 const capForDay = (day: number): number => {
   const fixed = Number(process.env.EMAIL_GMAIL_DAILY_CAP);
   if (fixed > 0) return fixed;
-  if (day <= 2) return 400;
-  if (day <= 4) return 1_000;
-  if (day <= 7) return 2_500;
-  return Math.min(100_000, 5_000 * 2 ** Math.floor((day - 8) / 2));
+  if (day <= 2) return 3_000;
+  if (day <= 4) return 6_000;
+  if (day <= 7) return 10_000;
+  return Math.min(100_000, 15_000 * 2 ** Math.floor((day - 8) / 2));
 };
 // Bulk mail may only use this share of a day's allowance, so a broadcast
 // can't use up the room that voting codes and sign-in codes need.
