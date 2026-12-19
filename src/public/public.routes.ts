@@ -34,11 +34,13 @@ const listQuerySchema = Joi.object({
     .optional(),
 });
 
+// One voter is an email address or a phone number, never both.
 const voterSchema = Joi.object({
   candidateId: Joi.string().uuid().required(),
-  email: Joi.string().trim().email().max(254).required(),
+  email: Joi.string().trim().email().max(254),
+  phone: Joi.string().trim().min(10).max(20),
   deviceId: Joi.string().uuid().required(),
-});
+}).xor("email", "phone");
 
 // Looser than the sign-in limiter on purpose: many phones share one mobile
 // carrier IP. The per-email limits in vote.service.ts do the fine control.
@@ -63,10 +65,11 @@ const codeLimiter = rateLimit({
 // captcha — the first request passed one, and resends are limited to one a
 // minute and five an hour per address.
 const captchaUnlessResend = async (request: Request, response: Response, next: NextFunction) => {
-  const { resend, email, candidateId } = request.body ?? {};
-  if (resend === true && typeof email === "string" && typeof candidateId === "string") {
+  const { resend, email, phone, candidateId } = request.body ?? {};
+  if (resend === true && typeof candidateId === "string") {
     try {
-      if (await hasPendingCode(email, candidateId)) return next();
+      const who = typeof phone === "string" ? { phone } : { email: String(email ?? "") };
+      if (await hasPendingCode(who, candidateId)) return next();
     } catch {
       /* fall back to the captcha */
     }

@@ -5,6 +5,8 @@ export interface EmailPayload {
   to: string;
   subject: string;
   htmlBody: string;
+  /** Which sender address to use. Omit for ZEPTO_EMAIL_FROM, used for all email. */
+  sender?: "voting";
 }
 
 /**
@@ -40,22 +42,33 @@ const FROM_NAME = "Mbopo Akwa Ibom";
 const DEFAULT_ZEPTOMAIL_API_URL = "https://cpaas.zoho.com/v1.1/email";
 
 const buildApi = (): Transport => {
-  const token = configurations.ZEPTOMAIL_API_TOKEN || configurations.ZEPTOMAIL_TOKEN;
+  const token =
+    configurations.ZEPTOMAIL_API_TOKEN || configurations.ZEPTOMAIL_TOKEN;
   const from = configurations.ZEPTO_EMAIL_FROM;
   if (!token || !from) {
-    throw new Error("ZeptoMail is not configured (ZEPTOMAIL_API_TOKEN / ZEPTO_EMAIL_FROM)");
+    throw new Error(
+      "ZeptoMail is not configured (ZEPTOMAIL_API_TOKEN / ZEPTO_EMAIL_FROM)",
+    );
   }
 
   const client = new SendMailClient({
     url: configurations.ZEPTOMAIL_API_URL || DEFAULT_ZEPTOMAIL_API_URL,
-    token: token.startsWith("Zoho-enczapikey") ? token : `Zoho-enczapikey ${token}`,
+    token: token.startsWith("Zoho-enczapikey")
+      ? token
+      : `Zoho-enczapikey ${token}`,
   });
 
   return {
-    send: async ({ to, subject, htmlBody }) => {
+    send: async ({ to, subject, htmlBody, sender }) => {
       try {
         await client.sendMail({
-          from: { address: from, name: FROM_NAME },
+          from: {
+            // Voting emails come from their own address when one is set.
+            address:
+              (sender === "voting" && configurations.ZEPTO_EMAIL_VOTING_FROM) ||
+              from,
+            name: FROM_NAME,
+          },
           to: [{ email_address: { address: to, name: to } }],
           subject,
           htmlbody: htmlBody,
@@ -64,7 +77,8 @@ const buildApi = (): Transport => {
         // Surface ZeptoMail's own reason (bad token, unverified sender, ...)
         // so a failed job in the logs says why.
         const status = error.statusCode ? ` (${error.statusCode})` : "";
-        const detail = error.data?.error?.message ?? error.data?.message ?? error.message;
+        const detail =
+          error.data?.error?.message ?? error.data?.message ?? error.message;
         throw new Error(`ZeptoMail API request failed${status}: ${detail}`);
       }
     },

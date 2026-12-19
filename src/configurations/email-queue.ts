@@ -224,10 +224,10 @@ export const queueCodeEmail = async (payload: EmailPayload): Promise<void> => {
 
 const attachWorker = (queue: Queue.Queue, concurrency: number) => {
   queue.process("sendEmail", concurrency, async (job) => {
-    const { to, subject, htmlBody } = job.data as EmailPayload & {
+    const { to, subject, htmlBody, sender } = job.data as EmailPayload & {
       meta?: EmailMeta;
     };
-    await sendEmail({ to, subject, htmlBody });
+    await sendEmail({ to, subject, htmlBody, ...(sender ? { sender } : {}) });
   });
 
   queue.on("completed", (job) => {

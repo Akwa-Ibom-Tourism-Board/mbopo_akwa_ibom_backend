@@ -142,3 +142,22 @@ export const gmailDelayForBulk = async (address: string): Promise<number> => {
   }
   return 0;
 };
+
+/**
+ * Takes one unit of a named daily allowance (UTC day). False once `cap` is
+ * used up. Used to cap text messages, which cost money.
+ */
+export const reserveDaily = async (name: string, cap: number): Promise<boolean> => {
+  try {
+    const key = `quota:${name}:${dayKey(Date.now())}`;
+    const used = await redis().incr(key);
+    await redis().expire(key, 2 * 24 * 60 * 60);
+    if (used > cap) {
+      await redis().decr(key);
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+};

@@ -8,7 +8,9 @@ import { codeEmailBacklog, queueCodeEmail, reserveCodeEmail } from "../configura
 import { compareHash, hashData } from "../auth/auth.helpers";
 import { Application, ApplicationStatus } from "../applicants/application/Application";
 import { isVotable } from "../public/helpers/public-candidate.helpers";
-import { canonicalEmail, emailProblem, getVotingWindow, requireVotingOpen, voterHash } from "./helpers";
+import { emailProblem, getVotingWindow, requireVotingOpen, voterHash, voterIdentity } from "./helpers";
+import { reserveDaily } from "../configurations/email-guard";
+import { sendSms, smsConfigured, voteCodeSms } from "../configurations/sms";
 import { Vote, VoteCode } from "./models";
 import { voteCodeTemplate } from "./vote-code.template";
 
@@ -19,6 +21,8 @@ const MAX_SENDS_PER_WINDOW = 5;
 const MAX_ATTEMPTS = 5;
 // Codes waiting to be emailed beyond which new requests are turned away.
 const MAX_CODE_BACKLOG = Number(process.env.EMAIL_CODE_MAX_BACKLOG) || 300;
+// Text messages cost money, so only this many are sent a day.
+const SMS_DAILY_CAP = Number(process.env.SMS_DAILY_CAP) || 1000;
 
 const fail = (message: string, status: number) => errorUtilities.createError(message, status);
 const alreadyVoted = () => fail("You have already voted", StatusCodes.CONFLICT);
@@ -37,15 +41,20 @@ async function votableCandidate(candidateId: string): Promise<Application> {
 const hasVoted = async (emailHash: string, deviceHash: string) =>
   Boolean(await Vote.findOne({ where: { [Op.or]: [{ emailHash }, { deviceHash }] } }));
 
+// A voter is identified by an email address or a phone number.
 export interface VoteRequest {
   candidateId: string;
-  email: string;
+  email?: string;
+  phone?: string;
   deviceId: string;
 }
 
-/** Is there a live code for this email and candidate? (A resend needs one.) */
-export const hasPendingCode = async (email: string, candidateId: string): Promise<boolean> => {
-  const pending = await VoteCode.findByPk(voterHash("email", canonicalEmail(email)));
+/** Is there a live code for this person and candidate? (A resend needs one.) */
+export const hasPendingCode = async (
+  who: { email?: string; phone?: string },
+  candidateId: string,
+): Promise<boolean> => {
+  const pending = await VoteCode.findByPk(voterIdentity(who).hash);
   return Boolean(
     pending &&
       pending.get("applicationId") === candidateId &&
@@ -53,16 +62,20 @@ export const hasPendingCode = async (email: string, candidateId: string): Promis
   );
 };
 
-/** Step 1: email a 6-digit code to prove the address is real and theirs. */
+/** Step 1: send a 6-digit code, by email or text, to prove the contact is theirs. */
 export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
-  async ({ candidateId, email, deviceId }: VoteRequest) => {
+  async ({ candidateId, email, phone, deviceId }: VoteRequest) => {
     await requireVotingOpen();
-    const problem = emailProblem(email);
-    if (problem) throw fail(problem, StatusCodes.BAD_REQUEST);
+    const identity = voterIdentity({ email, phone });
+    const emailHash = identity.hash;
+    const bySms = identity.channel === "sms";
+    if (!bySms) {
+      const problem = emailProblem(identity.address);
+      if (problem) throw fail(problem, StatusCodes.BAD_REQUEST);
+    }
     await votableCandidate(candidateId);
-    const emailHash = voterHash("email", canonicalEmail(email));
     if (await hasVoted(emailHash, voterHash("device", deviceId))) throw alreadyVoted();
-    if ((await codeEmailBacklog()) > MAX_CODE_BACKLOG) {
+    if (!bySms && (await codeEmailBacklog()) > MAX_CODE_BACKLOG) {
       throw fail(
         "Voting is very busy right now. Please try again in a few minutes.",
         StatusCodes.SERVICE_UNAVAILABLE,
@@ -81,15 +94,34 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
       throw fail("Too many codes requested. Try again in an hour.", StatusCodes.TOO_MANY_REQUESTS);
     }
 
-    // Gmail only takes so many emails a day from a newer sender domain.
-    if (!(await reserveCodeEmail(email))) {
+    if (bySms) {
+      if (!smsConfigured() || !(await reserveDaily("sms", SMS_DAILY_CAP))) {
+        throw fail(
+          "Text messages aren't available right now. Please use your email address instead.",
+          StatusCodes.SERVICE_UNAVAILABLE,
+        );
+      }
+    } else if (!(await reserveCodeEmail(identity.address))) {
+      // Gmail only takes so many emails a day from a newer sender domain.
       throw fail(
-        "We've reached today's email limit for Gmail addresses. Please try again tomorrow, or use another email address.",
+        "We've reached today's email limit for Gmail addresses. Please try again tomorrow, get your code by text message, or use another email address.",
         StatusCodes.SERVICE_UNAVAILABLE,
       );
     }
 
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+    // A text is sent before the code is saved, so a failed send costs the
+    // voter no cooldown and leaves any earlier code untouched.
+    if (bySms) {
+      try {
+        await sendSms(identity.address, voteCodeSms(code));
+      } catch {
+        throw fail(
+          "We couldn't send the text message. Check the number, or use your email address instead.",
+          StatusCodes.SERVICE_UNAVAILABLE,
+        );
+      }
+    }
     await VoteCode.upsert({
       emailHash,
       applicationId: candidateId,
@@ -100,7 +132,7 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
       windowStartedAt: inWindow ? pending!.get("windowStartedAt") : new Date(now),
       lastSentAt: new Date(now),
     });
-    await queueCodeEmail({ to: email.trim().toLowerCase(), ...voteCodeTemplate(code) });
+    if (!bySms) await queueCodeEmail({ to: identity.address, ...voteCodeTemplate(code), sender: "voting" });
 
     return responseUtilities.handleServicesResponse(StatusCodes.OK, "Code sent", {
       expiresInSeconds: CODE_TTL_MS / 1000,
@@ -110,10 +142,11 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
 
 /** Step 2: check the code and record the single vote. */
 export const castVoteService = errorUtilities.withServiceErrorHandling(
-  async ({ candidateId, email, deviceId, code }: VoteRequest & { code: string }, ip: string) => {
+  async ({ candidateId, email, phone, deviceId, code }: VoteRequest & { code: string }, ip: string) => {
     await requireVotingOpen();
     const application = await votableCandidate(candidateId);
-    const emailHash = voterHash("email", canonicalEmail(email));
+    const identity = voterIdentity({ email, phone });
+    const emailHash = identity.hash;
     const deviceHash = voterHash("device", deviceId);
     if (await hasVoted(emailHash, deviceHash)) throw alreadyVoted();
 
@@ -147,7 +180,12 @@ export const castVoteService = errorUtilities.withServiceErrorHandling(
       if (outcome === "none" && (await hasVoted(emailHash, deviceHash))) throw alreadyVoted();
       if (outcome === "expired") throw fail("That code has expired. Ask for a new one.", 400);
       if (outcome === "locked") throw fail("Too many wrong tries. Ask for a new code.", 400);
-      if (outcome !== "ok") throw fail("That code isn't right. Check your email.", 400);
+      if (outcome !== "ok") throw fail(
+          identity.channel === "sms"
+            ? "That code isn't right. Check your text messages."
+            : "That code isn't right. Check your email.",
+          400,
+        );
     } catch (error) {
       // Two requests racing: the unique indexes let only one through.
       if (error instanceof UniqueConstraintError) throw alreadyVoted();
