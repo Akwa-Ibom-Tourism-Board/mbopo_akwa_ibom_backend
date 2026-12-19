@@ -61,12 +61,16 @@ const buildApi = (): Transport => {
   return {
     send: async ({ to, subject, htmlBody, sender }) => {
       try {
+        // Voting emails use ONLY ZEPTO_EMAIL_VOTING_FROM. If it is not set the
+        // send fails; it never falls back to the general address.
+        const address =
+          sender === "voting" ? configurations.ZEPTO_EMAIL_VOTING_FROM : from;
+        if (!address) {
+          throw new Error("ZEPTO_EMAIL_VOTING_FROM is not set");
+        }
         await client.sendMail({
           from: {
-            // Voting emails come from their own address when one is set.
-            address:
-              (sender === "voting" && configurations.ZEPTO_EMAIL_VOTING_FROM) ||
-              from,
+            address,
             name: FROM_NAME,
           },
           to: [{ email_address: { address: to, name: to } }],
