@@ -17,7 +17,7 @@ import { voteCodeTemplate } from "./vote-code.template";
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const SEND_WINDOW_MS = 60 * 60 * 1000;
-const MAX_SENDS_PER_WINDOW = 5;
+const MAX_SENDS_PER_WINDOW = 10;
 const MAX_ATTEMPTS = 5;
 // Codes waiting to be emailed beyond which new requests are turned away.
 const MAX_CODE_BACKLOG = Number(process.env.EMAIL_CODE_MAX_BACKLOG) || 300;
