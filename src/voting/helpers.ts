@@ -51,3 +51,47 @@ export async function requireVotingOpen(): Promise<void> {
     );
   }
 }
+
+// Mistyped or throwaway addresses never reach a real inbox. Mailing them
+// produces bounces, and bounces hurt the sending domain's reputation with
+// Gmail for every other voter.
+const MISTYPED_DOMAINS: Record<string, string> = {
+  "gmial.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmaill.com": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "gmal.com": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "hotmial.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+};
+const DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com",
+  "guerrillamail.com",
+  "10minutemail.com",
+  "tempmail.com",
+  "temp-mail.org",
+  "yopmail.com",
+  "sharklasers.com",
+  "trashmail.com",
+  "getnada.com",
+  "dispostable.com",
+  "maildrop.cc",
+  "throwawaymail.com",
+]);
+
+/** A message for the voter if the address can't be right, else null. */
+export const emailProblem = (email: string): string | null => {
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  const fix = MISTYPED_DOMAINS[domain];
+  if (fix) return `Did you mean @${fix}? Check your email address.`;
+  if (DISPOSABLE_DOMAINS.has(domain)) return "Please use a permanent email address.";
+  return null;
+};

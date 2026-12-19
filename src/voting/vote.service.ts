@@ -4,11 +4,11 @@ import { database } from "../configurations/database";
 import errorUtilities from "../configurations/error-handler";
 import responseUtilities from "../configurations/response";
 import { StatusCodes } from "../configurations/statusCodes";
-import { queueEmail } from "../configurations/email-queue";
+import { codeEmailBacklog, queueCodeEmail } from "../configurations/email-queue";
 import { compareHash, hashData } from "../auth/auth.helpers";
 import { Application, ApplicationStatus } from "../applicants/application/Application";
 import { isVotable } from "../public/helpers/public-candidate.helpers";
-import { canonicalEmail, getVotingWindow, requireVotingOpen, voterHash } from "./helpers";
+import { canonicalEmail, emailProblem, getVotingWindow, requireVotingOpen, voterHash } from "./helpers";
 import { Vote, VoteCode } from "./models";
 import { voteCodeTemplate } from "./vote-code.template";
 
@@ -17,6 +17,8 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 const SEND_WINDOW_MS = 60 * 60 * 1000;
 const MAX_SENDS_PER_WINDOW = 5;
 const MAX_ATTEMPTS = 5;
+// Codes waiting to be emailed beyond which new requests are turned away.
+const MAX_CODE_BACKLOG = Number(process.env.EMAIL_CODE_MAX_BACKLOG) || 300;
 
 const fail = (message: string, status: number) => errorUtilities.createError(message, status);
 const alreadyVoted = () => fail("You have already voted", StatusCodes.CONFLICT);
@@ -45,9 +47,17 @@ export interface VoteRequest {
 export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
   async ({ candidateId, email, deviceId }: VoteRequest) => {
     await requireVotingOpen();
+    const problem = emailProblem(email);
+    if (problem) throw fail(problem, StatusCodes.BAD_REQUEST);
     await votableCandidate(candidateId);
     const emailHash = voterHash("email", canonicalEmail(email));
     if (await hasVoted(emailHash, voterHash("device", deviceId))) throw alreadyVoted();
+    if ((await codeEmailBacklog()) > MAX_CODE_BACKLOG) {
+      throw fail(
+        "Voting is very busy right now. Please try again in a few minutes.",
+        StatusCodes.SERVICE_UNAVAILABLE,
+      );
+    }
 
     const now = Date.now();
     const pending = await VoteCode.findByPk(emailHash);
@@ -72,7 +82,7 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
       windowStartedAt: inWindow ? pending!.get("windowStartedAt") : new Date(now),
       lastSentAt: new Date(now),
     });
-    await queueEmail({ to: email.trim().toLowerCase(), ...voteCodeTemplate(code) });
+    await queueCodeEmail({ to: email.trim().toLowerCase(), ...voteCodeTemplate(code) });
 
     return responseUtilities.handleServicesResponse(StatusCodes.OK, "Code sent", {
       expiresInSeconds: CODE_TTL_MS / 1000,

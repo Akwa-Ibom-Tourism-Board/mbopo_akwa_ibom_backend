@@ -45,6 +45,15 @@ const voteLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Each request emails someone, so this is much tighter than voteLimiter.
+const codeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  message: "Too many code requests, please try again in a few minutes",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const reply = (response: Response, result: any) =>
   responseUtilities.responseHandler(response, result.message, result.statusCode, result.data);
 
@@ -62,6 +71,7 @@ router.get(
 router.post(
   "/votes/code",
   voteLimiter,
+  codeLimiter,
   verifyCaptcha,
   validate(voterSchema),
   errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) =>

@@ -12,6 +12,10 @@ const EMAIL_WORKER_CONCURRENCY = 5;
 // per minute, one at a time, and retried minutes apart, never seconds.
 const BULK_EMAILS_PER_MINUTE = Number(process.env.EMAIL_BULK_PER_MINUTE) || 30;
 const BULK_RETRY_DELAY_MS = 60_000;
+// Voting codes get a queue of their own, capped per minute so a rush of
+// voters (or bots) can't trip Gmail's rate limit on the whole domain. Kept
+// apart from bulk mail so a broadcast never delays a code.
+const CODE_EMAILS_PER_MINUTE = Number(process.env.EMAIL_CODE_PER_MINUTE) || 60;
 
 if (!configurations.REDIS_URL) {
   console.error("❌ REDIS_URL is not set — queued emails will never be delivered");
@@ -38,9 +42,15 @@ const bulkEmailQueue = new Queue("bulk email queue", configurations.REDIS_URL!, 
   settings: { guardInterval: 60_000 },
 });
 
+const codeEmailQueue = new Queue("code email queue", configurations.REDIS_URL!, {
+  limiter: { max: CODE_EMAILS_PER_MINUTE, duration: 60_000 },
+  settings: { guardInterval: 60_000 },
+});
+
 // Without these, a bad Redis URL fails silently and emails just vanish.
 emailQueue.on("error", (error) => console.error("Email queue error:", error.message));
 bulkEmailQueue.on("error", (error) => console.error("Bulk email queue error:", error.message));
+codeEmailQueue.on("error", (error) => console.error("Code email queue error:", error.message));
 emailQueue.on("ready", () => {
   console.log("📬 Email queue connected to Redis");
   // Open the SMTP connection now so the first email doesn't pay for the
@@ -125,6 +135,35 @@ export const queueBulkEmail = async (payload: EmailPayload, meta?: EmailMeta): P
     });
 };
 
+// Voting codes expire in 10 minutes, so a code still waiting behind a long
+// backlog is useless. Callers check this and turn voters away politely
+// instead of queueing codes that arrive too late.
+export const codeEmailBacklog = async (): Promise<number> => {
+  try {
+    // Jobs held back by the rate limit sit in the delayed set.
+    const [waiting, delayed] = await Promise.all([
+      codeEmailQueue.getWaitingCount(),
+      codeEmailQueue.getDelayedCount(),
+    ]);
+    return waiting + delayed;
+  } catch {
+    return 0;
+  }
+};
+
+export const queueCodeEmail = async (payload: EmailPayload): Promise<void> => {
+  await codeEmailQueue.add(
+    "sendEmail",
+    { ...payload },
+    {
+      attempts: 2,
+      backoff: { type: "fixed", delay: 30_000 },
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
+  );
+};
+
 const attachWorker = (queue: Queue.Queue, concurrency: number) => {
   queue.process("sendEmail", concurrency, async (job) => {
     const { to, subject, htmlBody } = job.data as EmailPayload & { meta?: EmailMeta };
@@ -148,9 +187,12 @@ const attachWorker = (queue: Queue.Queue, concurrency: number) => {
 
 attachWorker(emailQueue, EMAIL_WORKER_CONCURRENCY);
 attachWorker(bulkEmailQueue, 1);
+attachWorker(codeEmailQueue, 2);
 
 export default {
   queueEmail,
   queueBulkEmail,
+  queueCodeEmail,
+  codeEmailBacklog,
   onEmailResult,
 };
