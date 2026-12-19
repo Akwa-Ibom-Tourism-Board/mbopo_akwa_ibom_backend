@@ -1,11 +1,16 @@
-import express, { Request, Response } from "express";
+import express, { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import Joi from "joi";
 import validate, { validateQuery, validateParams } from "../configurations/validate";
 import verifyCaptcha from "../configurations/captcha";
 import errorUtilities from "../configurations/error-handler";
 import responseUtilities from "../configurations/response";
-import { castVoteService, requestVoteCodeService, votingStateService } from "../voting/vote.service";
+import {
+  castVoteService,
+  hasPendingCode,
+  requestVoteCodeService,
+  votingStateService,
+} from "../voting/vote.service";
 import { AKWA_IBOM_LGAS } from "../configurations/constants";
 import listCandidates from "./controllers/list-candidates";
 import getCandidate from "./controllers/get-candidate";
@@ -54,6 +59,21 @@ const codeLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Asking again for the code already sent to the same address needs no new
+// captcha — the first request passed one, and resends are limited to one a
+// minute and five an hour per address.
+const captchaUnlessResend = async (request: Request, response: Response, next: NextFunction) => {
+  const { resend, email, candidateId } = request.body ?? {};
+  if (resend === true && typeof email === "string" && typeof candidateId === "string") {
+    try {
+      if (await hasPendingCode(email, candidateId)) return next();
+    } catch {
+      /* fall back to the captcha */
+    }
+  }
+  return verifyCaptcha(request, response, next);
+};
+
 const reply = (response: Response, result: any) =>
   responseUtilities.responseHandler(response, result.message, result.statusCode, result.data);
 
@@ -72,8 +92,8 @@ router.post(
   "/votes/code",
   voteLimiter,
   codeLimiter,
-  verifyCaptcha,
-  validate(voterSchema),
+  captchaUnlessResend,
+  validate(voterSchema.keys({ resend: Joi.boolean().optional() })),
   errorUtilities.withControllerErrorHandling(async (request: Request, response: Response) =>
     reply(response, await requestVoteCodeService(request.body)),
   ),

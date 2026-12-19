@@ -4,7 +4,7 @@ import { database } from "../configurations/database";
 import errorUtilities from "../configurations/error-handler";
 import responseUtilities from "../configurations/response";
 import { StatusCodes } from "../configurations/statusCodes";
-import { codeEmailBacklog, queueCodeEmail } from "../configurations/email-queue";
+import { codeEmailBacklog, queueCodeEmail, reserveCodeEmail } from "../configurations/email-queue";
 import { compareHash, hashData } from "../auth/auth.helpers";
 import { Application, ApplicationStatus } from "../applicants/application/Application";
 import { isVotable } from "../public/helpers/public-candidate.helpers";
@@ -43,6 +43,16 @@ export interface VoteRequest {
   deviceId: string;
 }
 
+/** Is there a live code for this email and candidate? (A resend needs one.) */
+export const hasPendingCode = async (email: string, candidateId: string): Promise<boolean> => {
+  const pending = await VoteCode.findByPk(voterHash("email", canonicalEmail(email)));
+  return Boolean(
+    pending &&
+      pending.get("applicationId") === candidateId &&
+      (pending.get("expiresAt") as Date).getTime() > Date.now(),
+  );
+};
+
 /** Step 1: email a 6-digit code to prove the address is real and theirs. */
 export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
   async ({ candidateId, email, deviceId }: VoteRequest) => {
@@ -69,6 +79,14 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
     const sends = inWindow ? (pending!.get("sends") as number) : 0;
     if (sends >= MAX_SENDS_PER_WINDOW) {
       throw fail("Too many codes requested. Try again in an hour.", StatusCodes.TOO_MANY_REQUESTS);
+    }
+
+    // Gmail only takes so many emails a day from a newer sender domain.
+    if (!(await reserveCodeEmail(email))) {
+      throw fail(
+        "We've reached today's email limit for Gmail addresses. Please try again tomorrow, or use another email address.",
+        StatusCodes.SERVICE_UNAVAILABLE,
+      );
     }
 
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");

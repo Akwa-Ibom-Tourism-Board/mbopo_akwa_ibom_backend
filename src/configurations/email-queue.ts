@@ -1,6 +1,13 @@
 import Queue from "bull";
 import configurations from ".";
 import { sendEmail, warmUpEmailTransport, EmailPayload } from "./email-sender";
+import {
+  claimOnce,
+  countGmail,
+  gmailDelayForBulk,
+  reserveGmailNow,
+  useRedis,
+} from "./email-guard";
 
 // Every email is enqueued immediately but not sent until this long after.
 const EMAIL_SEND_DELAY_MS = 5_000;
@@ -12,13 +19,17 @@ const EMAIL_WORKER_CONCURRENCY = 5;
 // per minute, one at a time, and retried minutes apart, never seconds.
 const BULK_EMAILS_PER_MINUTE = Number(process.env.EMAIL_BULK_PER_MINUTE) || 30;
 const BULK_RETRY_DELAY_MS = 60_000;
+// ZeptoMail already retries delivery itself. These are only for our own
+// request to ZeptoMail failing, so they stay few and far apart.
 // Voting codes get a queue of their own, capped per minute so a rush of
 // voters (or bots) can't trip Gmail's rate limit on the whole domain. Kept
 // apart from bulk mail so a broadcast never delays a code.
 const CODE_EMAILS_PER_MINUTE = Number(process.env.EMAIL_CODE_PER_MINUTE) || 60;
 
 if (!configurations.REDIS_URL) {
-  console.error("❌ REDIS_URL is not set — queued emails will never be delivered");
+  console.error(
+    "❌ REDIS_URL is not set — queued emails will never be delivered",
+  );
 }
 
 const emailQueue = new Queue("email queue", configurations.REDIS_URL!, {
@@ -37,20 +48,36 @@ const emailQueue = new Queue("email queue", configurations.REDIS_URL!, {
   },
 });
 
-const bulkEmailQueue = new Queue("bulk email queue", configurations.REDIS_URL!, {
-  limiter: { max: BULK_EMAILS_PER_MINUTE, duration: 60_000 },
-  settings: { guardInterval: 60_000 },
-});
+const bulkEmailQueue = new Queue(
+  "bulk email queue",
+  configurations.REDIS_URL!,
+  {
+    limiter: { max: BULK_EMAILS_PER_MINUTE, duration: 60_000 },
+    settings: { guardInterval: 60_000 },
+  },
+);
 
-const codeEmailQueue = new Queue("code email queue", configurations.REDIS_URL!, {
-  limiter: { max: CODE_EMAILS_PER_MINUTE, duration: 60_000 },
-  settings: { guardInterval: 60_000 },
-});
+const codeEmailQueue = new Queue(
+  "code email queue",
+  configurations.REDIS_URL!,
+  {
+    limiter: { max: CODE_EMAILS_PER_MINUTE, duration: 60_000 },
+    settings: { guardInterval: 60_000 },
+  },
+);
+
+useRedis(() => emailQueue.client as any);
 
 // Without these, a bad Redis URL fails silently and emails just vanish.
-emailQueue.on("error", (error) => console.error("Email queue error:", error.message));
-bulkEmailQueue.on("error", (error) => console.error("Bulk email queue error:", error.message));
-codeEmailQueue.on("error", (error) => console.error("Code email queue error:", error.message));
+emailQueue.on("error", (error) =>
+  console.error("Email queue error:", error.message),
+);
+bulkEmailQueue.on("error", (error) =>
+  console.error("Bulk email queue error:", error.message),
+);
+codeEmailQueue.on("error", (error) =>
+  console.error("Code email queue error:", error.message),
+);
 emailQueue.on("ready", () => {
   console.log("📬 Email queue connected to Redis");
   // Open the SMTP connection now so the first email doesn't pay for the
@@ -68,8 +95,12 @@ emailQueue.on("ready", () => {
 // feature's models itself; subscribers do the domain-specific DB update.
 export type EmailMeta = Record<string, unknown>;
 
-export type EmailResult = { status: "sent" } | { status: "failed"; error: string };
-type EmailResultHandler = (result: EmailResult, meta: EmailMeta | undefined) => void | Promise<void>;
+export type EmailResult =
+  { status: "sent" } | { status: "failed"; error: string };
+type EmailResultHandler = (
+  result: EmailResult,
+  meta: EmailMeta | undefined,
+) => void | Promise<void>;
 
 const resultHandlers: EmailResultHandler[] = [];
 
@@ -78,7 +109,10 @@ export const onEmailResult = (handler: EmailResultHandler): void => {
   resultHandlers.push(handler);
 };
 
-const notifyResultHandlers = (result: EmailResult, meta: EmailMeta | undefined): void => {
+const notifyResultHandlers = (
+  result: EmailResult,
+  meta: EmailMeta | undefined,
+): void => {
   if (!meta) return; // Nothing subscribed cares about untracked emails.
   for (const handler of resultHandlers) {
     Promise.resolve(handler(result, meta)).catch((error) =>
@@ -92,23 +126,26 @@ const notifyResultHandlers = (result: EmailResult, meta: EmailMeta | undefined):
 // can't fail the request that triggered the email. If the enqueue itself
 // throws synchronously (e.g. Redis unreachable), the caller's own try/catch
 // is what marks the tracked row failed — see reply.service.ts.
-export const queueEmail = async (payload: EmailPayload, meta?: EmailMeta): Promise<void> => {
+export const queueEmail = async (
+  payload: EmailPayload,
+  meta?: EmailMeta,
+): Promise<void> => {
+  void countGmail(payload.to);
   emailQueue
     .add(
       "sendEmail",
       { ...payload, meta },
       {
         delay: EMAIL_SEND_DELAY_MS,
-        attempts: 3,
-        backoff: {
-          type: "exponential",
-          delay: 1000,
-        },
+        attempts: 2,
+        backoff: { type: "fixed", delay: 30_000 },
         removeOnComplete: true,
         removeOnFail: true,
       },
     )
-    .then((job) => console.log(`Email job ${job.id} queued for ${payload.subject}`))
+    .then((job) =>
+      console.log(`Email job ${job.id} queued for ${payload.subject}`),
+    )
     .catch((error) => {
       console.error("Failed to add email to queue:", error);
       notifyResultHandlers({ status: "failed", error: error.message }, meta);
@@ -116,19 +153,33 @@ export const queueEmail = async (payload: EmailPayload, meta?: EmailMeta): Promi
 };
 
 // Bulk mail: no deliberate delay, the queue's own rate limit paces it.
-export const queueBulkEmail = async (payload: EmailPayload, meta?: EmailMeta): Promise<void> => {
+export const queueBulkEmail = async (
+  payload: EmailPayload,
+  meta?: EmailMeta,
+): Promise<void> => {
+  // The same person never gets the same bulk email twice within a day.
+  const fingerprint = `${payload.to.toLowerCase()}:${payload.subject}`;
+  if (!(await claimOnce(`bulk:${fingerprint}`, 24 * 60 * 60))) {
+    console.log(`Skipped duplicate bulk email: ${payload.subject}`);
+    return;
+  }
+  // Gmail recipients beyond today's allowance wait for a later day.
+  const delay = await gmailDelayForBulk(payload.to);
   bulkEmailQueue
     .add(
       "sendEmail",
       { ...payload, meta },
       {
-        attempts: 4,
+        delay,
+        attempts: 2,
         backoff: { type: "exponential", delay: BULK_RETRY_DELAY_MS },
         removeOnComplete: true,
         removeOnFail: true,
       },
     )
-    .then((job) => console.log(`Bulk email job ${job.id} queued for ${payload.subject}`))
+    .then((job) =>
+      console.log(`Bulk email job ${job.id} queued for ${payload.subject}`),
+    )
     .catch((error) => {
       console.error("Failed to add email to bulk queue:", error);
       notifyResultHandlers({ status: "failed", error: error.message }, meta);
@@ -151,13 +202,20 @@ export const codeEmailBacklog = async (): Promise<number> => {
   }
 };
 
+/**
+ * Called before a voting code is created. False means Gmail's allowance for
+ * today is used up, so the voter is asked to try again later.
+ */
+export const reserveCodeEmail = (address: string): Promise<boolean> =>
+  reserveGmailNow(address);
+
 export const queueCodeEmail = async (payload: EmailPayload): Promise<void> => {
   await codeEmailQueue.add(
     "sendEmail",
     { ...payload },
     {
-      attempts: 2,
-      backoff: { type: "fixed", delay: 30_000 },
+      // One try: a voter who gets nothing simply asks for another code.
+      attempts: 1,
       removeOnComplete: true,
       removeOnFail: true,
     },
@@ -166,7 +224,9 @@ export const queueCodeEmail = async (payload: EmailPayload): Promise<void> => {
 
 const attachWorker = (queue: Queue.Queue, concurrency: number) => {
   queue.process("sendEmail", concurrency, async (job) => {
-    const { to, subject, htmlBody } = job.data as EmailPayload & { meta?: EmailMeta };
+    const { to, subject, htmlBody } = job.data as EmailPayload & {
+      meta?: EmailMeta;
+    };
     await sendEmail({ to, subject, htmlBody });
   });
 
@@ -180,7 +240,10 @@ const attachWorker = (queue: Queue.Queue, concurrency: number) => {
     // Bull retries "attempts" times before firing "failed" for good — this
     // is the final, exhausted-retries outcome, not a single attempt's error.
     if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
-      notifyResultHandlers({ status: "failed", error: err.message }, job.data?.meta);
+      notifyResultHandlers(
+        { status: "failed", error: err.message },
+        job.data?.meta,
+      );
     }
   });
 };
@@ -193,6 +256,7 @@ export default {
   queueEmail,
   queueBulkEmail,
   queueCodeEmail,
+  reserveCodeEmail,
   codeEmailBacklog,
   onEmailResult,
 };

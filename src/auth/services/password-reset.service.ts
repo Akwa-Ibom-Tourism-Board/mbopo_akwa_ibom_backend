@@ -1,6 +1,7 @@
 import errorUtilities from "../../configurations/error-handler";
 import responseUtilities from "../../configurations/response";
 import { StatusCodes } from "../../configurations/statusCodes";
+import { claimOnce } from "../../configurations/email-guard";
 import { queueEmail } from "../../configurations/email-queue";
 import { User } from "../User";
 import { generateUrlToken, hashData, hashToken } from "../auth.helpers";
@@ -13,7 +14,9 @@ export const forgotPasswordService = errorUtilities.withServiceErrorHandling(
     const normalizedEmail = email.trim().toLowerCase();
     const user = await User.findOne({ where: { email: normalizedEmail } });
 
-    if (user) {
+    // Asked again within a minute: nothing new is made or sent, and the
+    // code already emailed stays valid.
+    if (user && (await claimOnce("password-reset:" + normalizedEmail, 60))) {
       const token = generateUrlToken();
 
       await user.update({

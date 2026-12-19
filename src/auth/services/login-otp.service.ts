@@ -1,6 +1,7 @@
 import errorUtilities from "../../configurations/error-handler";
 import responseUtilities from "../../configurations/response";
 import { StatusCodes } from "../../configurations/statusCodes";
+import { claimOnce } from "../../configurations/email-guard";
 import { queueEmail } from "../../configurations/email-queue";
 import { User } from "../User";
 import { generateNumericOtp, hashData } from "../auth.helpers";
@@ -15,7 +16,9 @@ export const loginRequestOtpService = errorUtilities.withServiceErrorHandling(
     const normalizedEmail = email.trim().toLowerCase();
     const user = await User.findOne({ where: { email: normalizedEmail } });
 
-    if (user) {
+    // Asked again within a minute: nothing new is made or sent, and the
+    // code already emailed stays valid.
+    if (user && (await claimOnce("login-code:" + normalizedEmail, 60))) {
       const otp = generateNumericOtp();
 
       await user.update({
