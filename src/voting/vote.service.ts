@@ -115,7 +115,8 @@ export const requestVoteCodeService = errorUtilities.withServiceErrorHandling(
     if (bySms) {
       try {
         await sendSms(identity.address, voteCodeSms(code));
-      } catch {
+      } catch(error:any) {
+        console.error(`Failed to send SMS: ${error.message}`);
         throw fail(
           "We couldn't send the text message. Check the number, or use your email address instead.",
           StatusCodes.SERVICE_UNAVAILABLE,

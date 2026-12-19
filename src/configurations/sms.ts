@@ -33,6 +33,7 @@ export const sendSms = async (to: string, message: string): Promise<void> => {
       },
       { timeout: 10_000 },
     );
+    console.log('res', response)
     const code = response.data?.code;
     if (code && code !== "ok") throw new Error(`Termii replied ${JSON.stringify(response.data)}`);
   } catch (error: any) {
