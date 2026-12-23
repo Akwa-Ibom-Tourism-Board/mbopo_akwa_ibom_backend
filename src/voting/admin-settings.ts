@@ -9,7 +9,8 @@ import authenticateAdmin from "../admin/middleware/authenticate-admin";
 import requireCapability from "../admin/middleware/require-capability";
 import { recordActivity } from "../admin/helpers/activity.helpers";
 import { database } from "../configurations/database";
-import { Application } from "../applicants/application/Application";
+import { Application, ApplicationStatus, CandidateStage } from "../applicants/application/Application";
+import { User } from "../auth/User";
 import { CODE_CHANNELS, getVotingWindow, type CodeChannel } from "./helpers";
 import { Vote, VoteCode } from "./models";
 
@@ -64,6 +65,68 @@ router.put(
         : "Cleared the voting schedule",
     );
     return send(response, "Voting settings saved");
+  }),
+);
+
+// Everything the "Compile voting report" document needs. Voters are anonymous:
+// only hashes are stored, so the log has times and candidates, never contacts.
+const REPORT_LOG_LIMIT = 100_000;
+router.get(
+  "/settings/report",
+  authenticateAdmin,
+  requireCapability("voting.settings"),
+  errorUtilities.withControllerErrorHandling(async (_request: Request, response: Response) => {
+    const { status, opensAt, closesAt, serverTime, codeChannel } = await getVotingWindow();
+    const [votes, totalVotes] = await Promise.all([
+      Vote.findAll({
+        attributes: ["applicationId", "createdAt"],
+        order: [["createdAt", "ASC"]],
+        limit: REPORT_LOG_LIMIT,
+        raw: true,
+      }) as unknown as Promise<{ applicationId: string; createdAt: Date }[]>,
+      Vote.count(),
+    ]);
+    const counts = new Map<string, number>();
+    for (const vote of votes) counts.set(vote.applicationId, (counts.get(vote.applicationId) ?? 0) + 1);
+
+    // Every finalist, plus anyone who got a vote before being removed.
+    const applications = await Application.findAll({
+      where: {
+        status: ApplicationStatus.Submitted,
+        [Op.or]: [{ stage: CandidateStage.GrandFinale }, { id: { [Op.in]: [...counts.keys()] } }],
+      },
+    });
+    const users = await User.findAll({
+      where: { id: { [Op.in]: applications.map((a) => a.get("applicantId") as string) } },
+    });
+    const userById = new Map(users.map((u) => [u.get("id") as string, u]));
+    const candidates = applications.map((application) => {
+      const user = userById.get(application.get("applicantId") as string);
+      const id = application.get("id") as string;
+      return {
+        id,
+        name: [user?.get("firstName"), user?.get("lastName")].filter(Boolean).join(" "),
+        photo: (user?.get("avatarUrl") as string | null | undefined) ?? null,
+        referenceCode: (application.get("referenceCode") as string | null) ?? null,
+        lga:
+          (application.get("representingLga") as string | null) ??
+          (application.get("localGovernment") as string | null) ??
+          null,
+        votes: counts.get(id) ?? 0,
+      };
+    });
+    return responseUtilities.responseHandler(response, "Voting report fetched", StatusCodes.OK, {
+      status,
+      opensAt,
+      closesAt,
+      generatedAt: serverTime,
+      codeChannel,
+      totalVotes,
+      // True when there were more votes than the log holds.
+      logTruncated: totalVotes > votes.length,
+      candidates,
+      votes: votes.map((v) => ({ candidateId: v.applicationId, at: v.createdAt })),
+    });
   }),
 );
 
